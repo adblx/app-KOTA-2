@@ -1,8 +1,11 @@
 package id.kotakita.app2
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -48,6 +54,7 @@ fun App() {
  var category by remember { mutableStateOf("Pesan Bot") }
  var picker by remember { mutableStateOf("") }
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
+  Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it }) { page = "Home" }
    else Column(Modifier.fillMaxSize()) {
@@ -80,6 +87,27 @@ fun App() {
      confirmButton = { TextButton2("Tutup") { picker = "" } })
    }
   }
+  }
+ }
+}
+
+
+@Composable
+fun BrandLogo(modifier: Modifier = Modifier) {
+ val context = LocalContext.current
+ val bitmap = remember {
+  runCatching {
+   val encoded = context.assets.open("logo_utama.b64").bufferedReader().use { it.readText() }
+   val bytes = Base64.decode(encoded, Base64.DEFAULT)
+   BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+  }.getOrNull()
+ }
+ if (bitmap != null) {
+  Image(bitmap = bitmap, contentDescription = "Logo KOTA KITA", modifier = modifier, contentScale = ContentScale.Fit)
+ } else {
+  Box(modifier.background(Brush.linearGradient(listOf(CYAN, PURPLE)), CircleShape), contentAlignment = Alignment.Center) {
+   Icon(Icons.Default.LocationCity, null, tint = Color.White, modifier = Modifier.size(48.dp))
+  }
  }
 }
 
@@ -88,9 +116,7 @@ fun App() {
 @Composable
 fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, enter: () -> Unit) {
  Column(Modifier.fillMaxSize().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-  Box(Modifier.size(90.dp).background(Brush.linearGradient(listOf(CYAN, PURPLE)), CircleShape), contentAlignment = Alignment.Center) {
-   Icon(Icons.Default.LocationCity, null, tint = Color.White, modifier = Modifier.size(48.dp))
-  }
+  BrandLogo(Modifier.size(190.dp))
   Spacer(Modifier.height(20.dp))
   Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
   Text("CONTROL CENTER", color = CYAN, fontSize = 11.sp, letterSpacing = 4.sp)
