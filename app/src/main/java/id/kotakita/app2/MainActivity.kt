@@ -58,14 +58,15 @@ fun App() {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it }) { page = "Home" }
    else Column(Modifier.fillMaxSize()) {
-    when (page) {
-     "Home" -> Home(bot) { page = it }
-     "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-     "Log" -> Logs()
-     "Radio" -> RadioPage()
-     else -> Profile(user) { page = "Login" }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+     when (page) {
+      "Home" -> Home(bot) { page = it }
+      "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
+      "Log" -> Logs()
+      "Radio" -> RadioPage()
+      else -> Profile(user) { page = "Login" }
+     }
     }
-    Spacer(Modifier.weight(1f))
     Nav(page) { page = it }
    }
    if (picker.isNotEmpty()) {
@@ -321,7 +322,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 @Composable fun Nav(current: String, choose: (String) -> Unit) {
  val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Radio" to Icons.Default.Radio, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
- Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
+ Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).navigationBarsPadding().padding(top = 9.dp, bottom = 7.dp), horizontalArrangement = Arrangement.SpaceAround) {
   items.forEach { (name, icon) ->
    val active = current == name
    Column(Modifier.weight(1f).clickable { choose(name) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
