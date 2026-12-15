@@ -120,7 +120,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold); Text(sub, color = MUTED, fontSize = 11.sp)
  }
 }
-@Composable fun Metric(value: String, label: String, icon: ImageVector, tint: Color = CYAN) {
+@Composable fun RowScope.Metric(value: String, label: String, icon: ImageVector, tint: Color = CYAN) {
  Column(Modifier.weight(1f).background(BG.copy(alpha = .55f), RoundedCornerShape(14.dp)).padding(10.dp)) {
   Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)); Spacer(Modifier.height(7.dp))
   Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(label, color = MUTED, fontSize = 9.sp)
