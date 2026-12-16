@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -57,10 +61,29 @@ fun App() {
  var bot by remember { mutableStateOf(bots[0]) }
  var category by remember { mutableStateOf("Pesan Bot") }
  var picker by remember { mutableStateOf("") }
+ var role by remember { mutableStateOf("") }
+ var setupPin by remember { mutableStateOf("") }
+ var connectionUrl by remember { mutableStateOf("") }
+ val context = LocalContext.current
+ val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
+ LaunchedEffect(Unit) {
+  setupPin = prefs.getString("setup_pin", "") ?: ""
+  connectionUrl = prefs.getString("connection_url", "") ?: ""
+ }
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
-   if (page == "Login") Login(user, { user = it }, pass, { pass = it })
+   if (page == "Login") Login(user, { user = it }, pass, { pass = it }, setupPin.isNotBlank(),
+    onLogin = { enteredUser, enteredPass ->
+     if (enteredUser == "demo" && enteredPass == "kota123") { role = "Owner"; user = "demo"; pass = ""; page = "Home" }
+     else if (enteredUser == "setup" && setupPin.isNotBlank() && enteredPass == setupPin) { role = "Setup"; user = "setup"; pass = ""; page = "Home" }
+     else false
+    },
+    onCreateSetup = { pin ->
+     setupPin = pin
+     prefs.edit().putString("setup_pin", pin).apply()
+     role = "Setup"; user = "setup"; pass = ""; page = "Home"
+    })
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      when (page) {
@@ -68,10 +91,16 @@ fun App() {
       "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
       "Log" -> Logs()
       "Radio" -> RadioPage()
-      else -> Profile(user) { page = "Login" }
+      "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
+      else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
      }
     }
     Nav(page) { page = it }
+    if (role == "Setup") {
+     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { }) })
+     Text("MODE SETUP • LIHAT SAJA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+      modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
+    }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
@@ -121,11 +150,16 @@ fun BrandLogo(modifier: Modifier = Modifier) {
 @Composable fun TextButton2(label: String, click: () -> Unit) { TextButton(onClick = click) { Text(label) } }
 
 @Composable
-fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit) {
+fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, setupExists: Boolean, onLogin: (String, String) -> Boolean, onCreateSetup: (String) -> Unit) {
  val context = LocalContext.current
  val scope = rememberCoroutineScope()
  var isLoading by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
+ var createSetup by remember { mutableStateOf(false) }
+ var setupPin by remember { mutableStateOf("") }
+ var confirmPin by remember { mutableStateOf("") }
+ val formOffset = remember { Animatable(72f) }
+ LaunchedEffect(Unit) { formOffset.animateTo(0f, tween(850)) }
  val cityBackground = remember {
   runCatching {
    BitmapFactory.decodeStream(context.assets.open("login_city_bg.png"))?.asImageBitmap()
@@ -160,6 +194,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
    Text("CONTROL CENTER", color = CYAN, fontSize = 13.sp, letterSpacing = 4.sp)
    Spacer(Modifier.height(24.dp))
+   Column(Modifier.fillMaxWidth().offset(y = formOffset.value.dp)) {
    Column(
     Modifier
      .fillMaxWidth()
@@ -205,16 +240,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
        )
       )
       .clickable(enabled = !isLoading) {
-       if (user.isBlank() || pass.isBlank()) {
-        message = "Username dan password wajib diisi."
-       } else {
-        scope.launch {
-         isLoading = true
-         message = ""
-         delay(900)
-         isLoading = false
-         message = "Autentikasi server belum terhubung. Login belum dapat diverifikasi."
-        }
+       if (user.isBlank() || pass.isBlank()) message = "Username dan password wajib diisi."
+       else {
+        isLoading = true
+        message = if (onLogin(user.trim(), pass)) "" else "Username atau password salah."
+        isLoading = false
        }
       },
      contentAlignment = Alignment.Center
@@ -243,6 +273,19 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     }
    }
    Spacer(Modifier.height(13.dp))
+   }
+   TextButton2(if (createSetup) "Kembali ke Login" else if (setupExists) "Akun Setup sudah dibuat" else "Buat Akun Setup") {
+    createSetup = !createSetup; setupPin = ""; confirmPin = ""; message = ""
+   }
+   if (createSetup && !setupExists) {
+    OutlinedTextField(setupPin, { setupPin = it }, label = { Text("Buat PIN Setup") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+    OutlinedTextField(confirmPin, { confirmPin = it }, label = { Text("Ulangi PIN") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+    Button(onClick = {
+     if (setupPin.length < 4) message = "PIN minimal 4 karakter."
+     else if (setupPin != confirmPin) message = "PIN tidak sama."
+     else onCreateSetup(setupPin)
+    }) { Text("Simpan & Masuk Setup") }
+   }
   }
   Text(
    "KOTA KITA CONTROL CENTER • v1.0.0",
@@ -541,19 +584,35 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Text("Kontrol radio masih simulasi UI, belum mengendalikan proses radio asli.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(22.dp))
  }
 }
-@Composable fun Profile(user: String, logout: () -> Unit) {
+@Composable fun Profile(user: String, role: String, openConnection: () -> Unit, logout: () -> Unit) {
  Column(Modifier.fillMaxSize()) {
   Header("Profil", "Akun dan preferensi Control Center")
   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(19.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
    Box(Modifier.size(74.dp).background(Brush.linearGradient(listOf(PURPLE, CYAN)), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(40.dp)) }
    Spacer(Modifier.height(12.dp)); Text(user, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text("Administrator • KOTA KITA", color = MUTED, fontSize = 11.sp)
   }
+  if (role == "Setup") Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(13.dp)).clickable(onClick = openConnection).padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Pengaturan", Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = CYAN) }
   listOf("Informasi Akun", "Keamanan", "Preferensi Tampilan", "Tentang Aplikasi").forEach {
    Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(13.dp)).padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = MUTED) }
   }
   OutlinedButton(onClick = logout, modifier = Modifier.padding(17.dp).fillMaxWidth()) { Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Keluar") }
  }
 }
+
+@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit) {
+ var draft by remember(url) { mutableStateOf(url) }
+ Column(Modifier.fillMaxSize()) {
+  Header("Pengaturan", "Koneksi aplikasi")
+  Column(Modifier.padding(17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   Text("Alamat Backend / API", fontWeight = FontWeight.SemiBold)
+   OutlinedTextField(draft, { draft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("https://api.domain.com") })
+   Text("Pengaturan ini disimpan di perangkat. Koneksi belum aktif sampai backend tersedia.", color = MUTED, fontSize = 11.sp)
+   Button(onClick = { onUrlChange(draft.trim()); back() }, modifier = Modifier.fillMaxWidth()) { Text("Simpan Koneksi") }
+   TextButton2("Kembali") { back() }
+  }
+ }
+}
+
 @Composable fun Nav(current: String, choose: (String) -> Unit) {
  val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
  Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).navigationBarsPadding().padding(top = 7.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
