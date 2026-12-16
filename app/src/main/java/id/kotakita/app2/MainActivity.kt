@@ -94,13 +94,13 @@ fun App() {
       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
       else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
      }
+     if (role == "Setup" && page !in listOf("Profil", "Koneksi")) {
+      Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { }) })
+      Text("MODE SETUP • LIHAT SAJA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+       modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
+     }
     }
     Nav(page) { page = it }
-    if (role == "Setup") {
-     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { }) })
-     Text("MODE SETUP • LIHAT SAJA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-      modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
-    }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
