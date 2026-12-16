@@ -45,6 +45,7 @@ private val PURPLE = Color(0xFF8C78FF)
 private val MUTED = Color(0xFF94A2BA)
 private val GREEN = Color(0xFF45D9A0)
 private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
+private val LocalReadOnly = compositionLocalOf { false }
 
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,16 +87,17 @@ fun App() {
     })
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
-     when (page) {
-      "Home" -> Home(bot) { page = it }
-      "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-      "Log" -> Logs()
-      "Radio" -> RadioPage()
-      "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
-      else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
+     CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Profil", "Koneksi"))) {
+      when (page) {
+       "Home" -> Home(bot) { page = it }
+       "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
+       "Log" -> Logs()
+       "Radio" -> RadioPage()
+       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
+       else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
+      }
      }
      if (role == "Setup" && page !in listOf("Profil", "Koneksi")) {
-      Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { }) })
       Text("MODE SETUP • LIHAT SAJA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
@@ -369,7 +371,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 @Composable fun Quick(title: String, icon: ImageVector, modifier: Modifier, click: () -> Unit) {
- Row(modifier.background(CARD, RoundedCornerShape(14.dp)).clickable(onClick = click).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+ Row(modifier.background(CARD, RoundedCornerShape(14.dp)).clickable(enabled = !LocalReadOnly.current, onClick = click).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
   Icon(icon, null, tint = CYAN); Spacer(Modifier.width(8.dp)); Text(title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
  }
 }
@@ -381,7 +383,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 @Composable fun Selector(label: String, value: String, icon: ImageVector, click: () -> Unit) {
  Column {
   Text(label, color = MUTED, fontSize = 10.sp, letterSpacing = 1.sp)
-  Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).clickable(onClick = click).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).clickable(enabled = !LocalReadOnly.current, onClick = click).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
    Icon(icon, null, tint = CYAN); Spacer(Modifier.width(11.dp)); Text(value, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Icon(Icons.Default.ExpandMore, null, tint = MUTED)
   }
  }
@@ -390,14 +392,14 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var checked by remember(title) { mutableStateOf(initial) }
  Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
   Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(desc, color = MUTED, fontSize = 10.sp) }
-  Switch(checked, { checked = it })
+  Switch(checked, { checked = it }, enabled = !LocalReadOnly.current)
  }
 }
 @Composable fun EditSetting(title: String, initial: String) {
  var value by remember(title) { mutableStateOf(initial) }
  Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(13.dp)) {
   Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp); Spacer(Modifier.height(7.dp))
-  OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth())
+  OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), readOnly = LocalReadOnly.current)
  }
 }
 @Composable fun Settings(bot: String, chooseBot: () -> Unit, category: String, chooseCategory: () -> Unit) {
@@ -546,7 +548,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      ToggleSetting("Notifikasi", "Kirim notifikasi aktivitas", true)
     }
    }
-   Button(onClick = {}, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(8.dp)); Text("Simpan Perubahan") }
+   Button(onClick = {}, enabled = !LocalReadOnly.current, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(8.dp)); Text("Simpan Perubahan") }
    Text("Prototype UI: perubahan belum dikirim ke server.", color = MUTED, fontSize = 10.sp)
   } }
  }
@@ -572,11 +574,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     Text("Now Playing • Demo Stream", color = MUTED, fontSize = 11.sp)
     var volume by remember { mutableFloatStateOf(.5f) }
     Spacer(Modifier.height(20.dp)); Text("Volume " + (volume * 100).toInt() + "%", color = CYAN)
-    Slider(volume, { volume = it })
+    Slider(volume, { volume = it }, enabled = !LocalReadOnly.current)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-     FilledTonalIconButton(onClick = {}) { Icon(Icons.Default.Stop, null) }
-     FilledIconButton(onClick = {}, modifier = Modifier.size(60.dp)) { Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(32.dp)) }
-     FilledTonalIconButton(onClick = {}) { Icon(Icons.Default.Refresh, null) }
+     FilledTonalIconButton(onClick = {}, enabled = !LocalReadOnly.current) { Icon(Icons.Default.Stop, null) }
+     FilledIconButton(onClick = {}, enabled = !LocalReadOnly.current, modifier = Modifier.size(60.dp)) { Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(32.dp)) }
+     FilledTonalIconButton(onClick = {}, enabled = !LocalReadOnly.current) { Icon(Icons.Default.Refresh, null) }
     }
     Spacer(Modifier.height(10.dp)); Pill("DEMO MODE", true)
    }
