@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val BG = Color(0xFF090D18)
 private val CARD = Color(0xFF151F32)
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App() {
  var page by remember { mutableStateOf("Login") }
- var user by remember { mutableStateOf("admin") }
+ var user by remember { mutableStateOf("") }
  var pass by remember { mutableStateOf("") }
  var bot by remember { mutableStateOf(bots[0]) }
  var category by remember { mutableStateOf("Pesan Bot") }
@@ -58,7 +60,7 @@ fun App() {
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
-   if (page == "Login") Login(user, { user = it }, pass, { pass = it }) { page = "Home" }
+   if (page == "Login") Login(user, { user = it }, pass, { pass = it })
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      when (page) {
@@ -119,54 +121,131 @@ fun BrandLogo(modifier: Modifier = Modifier) {
 @Composable fun TextButton2(label: String, click: () -> Unit) { TextButton(onClick = click) { Text(label) } }
 
 @Composable
-fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, enter: () -> Unit) {
- Column(Modifier.fillMaxSize().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-  BrandLogo(Modifier.size(190.dp))
-  Spacer(Modifier.height(20.dp))
-  Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-  Text("CONTROL CENTER", color = CYAN, fontSize = 11.sp, letterSpacing = 4.sp)
-  Spacer(Modifier.height(38.dp))
+fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit) {
+ val context = LocalContext.current
+ val scope = rememberCoroutineScope()
+ var isLoading by remember { mutableStateOf(false) }
+ var message by remember { mutableStateOf("") }
+ val cityBackground = remember {
+  runCatching {
+   BitmapFactory.decodeStream(context.assets.open("login_city_bg.webp"))?.asImageBitmap()
+  }.getOrNull()
+ }
+
+ Box(Modifier.fillMaxSize()) {
+  if (cityBackground != null) {
+   Image(
+    bitmap = cityBackground,
+    contentDescription = "Jakarta night city background",
+    modifier = Modifier.fillMaxSize(),
+    contentScale = ContentScale.Crop
+   )
+  } else {
+   Box(Modifier.fillMaxSize().background(BG))
+  }
+  Box(
+   Modifier.fillMaxSize().background(
+    Brush.verticalGradient(
+     listOf(Color(0x33050A24), Color(0x55070B27), Color(0x99070B20))
+    )
+   )
+  )
   Column(
-   Modifier
-    .fillMaxWidth()
-    .clip(RoundedCornerShape(25.dp))
-    .background(
-     Brush.linearGradient(
-      listOf(
-       Color(0xD91B2945),
-       Color(0xB3101830),
-       Color(0xD90B1225)
-      )
-     )
-    )
-    .border(
-     1.dp,
-     Brush.linearGradient(listOf(Color(0x887E8CFF), Color(0x5542DDF4), Color(0x667C4DFF))),
-     RoundedCornerShape(25.dp)
-    )
-    .padding(21.dp),
-   verticalArrangement = Arrangement.spacedBy(14.dp)
+   Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 22.dp),
+   horizontalAlignment = Alignment.CenterHorizontally,
+   verticalArrangement = Arrangement.Center
   ) {
-   Text("Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-   Text("Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
-   OutlinedTextField(user, setUser, label = { Text("Username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true)
-   OutlinedTextField(pass, setPass, label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-   Box(
+   BrandLogo(Modifier.size(112.dp))
+   Spacer(Modifier.height(8.dp))
+   Text("KOTA KITA", fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+   Text("CONTROL CENTER", color = CYAN, fontSize = 11.sp, letterSpacing = 4.sp)
+   Spacer(Modifier.height(24.dp))
+   Column(
     Modifier
      .fillMaxWidth()
-     .height(51.dp)
-     .clip(RoundedCornerShape(14.dp))
-     .background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8))))
-     .clickable(onClick = enter),
-    contentAlignment = Alignment.Center
+     .clip(RoundedCornerShape(25.dp))
+     .background(
+      Brush.linearGradient(
+       listOf(Color(0xE61B2945), Color(0xD9101830), Color(0xE60B1225))
+      )
+     )
+     .border(
+      1.dp,
+      Brush.linearGradient(listOf(Color(0x887E8CFF), Color(0x5542DDF4), Color(0x667C4DFF))),
+      RoundedCornerShape(25.dp)
+     )
+     .padding(21.dp),
+    verticalArrangement = Arrangement.spacedBy(13.dp)
    ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-     Text("MASUK", fontWeight = FontWeight.Bold, color = Color.White)
-     Spacer(Modifier.width(8.dp))
-     Icon(Icons.Default.ArrowForward, null, tint = Color.White)
+    Text("Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    Text("Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
+    OutlinedTextField(
+     value = user, onValueChange = { setUser(it); message = "" },
+     modifier = Modifier.fillMaxWidth(),
+     label = { Text("Username") },
+     leadingIcon = { Icon(Icons.Default.Person, null) },
+     singleLine = true, enabled = !isLoading
+    )
+    OutlinedTextField(
+     value = pass, onValueChange = { setPass(it); message = "" },
+     modifier = Modifier.fillMaxWidth(),
+     label = { Text("Password") },
+     leadingIcon = { Icon(Icons.Default.Lock, null) },
+     visualTransformation = PasswordVisualTransformation(),
+     singleLine = true, enabled = !isLoading
+    )
+    Box(
+     Modifier
+      .fillMaxWidth()
+      .height(51.dp)
+      .clip(RoundedCornerShape(14.dp))
+      .background(
+       Brush.horizontalGradient(
+        listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8))
+       )
+      )
+      .clickable(enabled = !isLoading) {
+       if (user.isBlank() || pass.isBlank()) {
+        message = "Username dan password wajib diisi."
+       } else {
+        scope.launch {
+         isLoading = true
+         message = ""
+         delay(900)
+         isLoading = false
+         message = "Autentikasi server belum terhubung. Login belum dapat diverifikasi."
+        }
+       }
+      },
+     contentAlignment = Alignment.Center
+    ) {
+     if (isLoading) {
+      CircularProgressIndicator(
+       modifier = Modifier.size(23.dp),
+       color = Color.White,
+       strokeWidth = 2.5.dp
+      )
+     } else {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+       Text("MASUK", fontWeight = FontWeight.Bold, color = Color.White)
+       Spacer(Modifier.width(8.dp))
+       Icon(Icons.Default.ArrowForward, null, tint = Color.White)
+      }
+     }
+    }
+    if (message.isNotBlank()) {
+     Text(
+      message,
+      color = Color(0xFFFFB4AB),
+      fontSize = 11.sp,
+      modifier = Modifier.fillMaxWidth()
+     )
     }
    }
-   Text("Secure access • KOTA KITA ecosystem", color = MUTED, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+   Spacer(Modifier.height(13.dp))
+   Text("Secure access • KOTA KITA ecosystem", color = MUTED, fontSize = 10.sp)
+   Spacer(Modifier.height(4.dp))
+   Text("KOTA KITA CONTROL CENTER • v1.0.0", color = Color(0xFF7183A8), fontSize = 9.sp, letterSpacing = 1.sp)
   }
  }
 }
