@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
@@ -124,15 +126,47 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
   Text("CONTROL CENTER", color = CYAN, fontSize = 11.sp, letterSpacing = 4.sp)
   Spacer(Modifier.height(38.dp))
-  Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(25.dp)) {
-   Column(Modifier.padding(21.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    Text("Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-    Text("Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
-    OutlinedTextField(user, setUser, label = { Text("Username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true)
-    OutlinedTextField(pass, setPass, label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-    Button(onClick = enter, modifier = Modifier.fillMaxWidth().height(51.dp), shape = RoundedCornerShape(14.dp)) { Text("MASUK", fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowForward, null) }
-    Text("Secure access • KOTA KITA ecosystem", color = MUTED, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+  Column(
+   Modifier
+    .fillMaxWidth()
+    .clip(RoundedCornerShape(25.dp))
+    .background(
+     Brush.linearGradient(
+      listOf(
+       Color(0xD91B2945),
+       Color(0xB3101830),
+       Color(0xD90B1225)
+      )
+     )
+    )
+    .border(
+     1.dp,
+     Brush.linearGradient(listOf(Color(0x887E8CFF), Color(0x5542DDF4), Color(0x667C4DFF))),
+     RoundedCornerShape(25.dp)
+    )
+    .padding(21.dp),
+   verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
+   Text("Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+   Text("Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
+   OutlinedTextField(user, setUser, label = { Text("Username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true)
+   OutlinedTextField(pass, setPass, label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+   Box(
+    Modifier
+     .fillMaxWidth()
+     .height(51.dp)
+     .clip(RoundedCornerShape(14.dp))
+     .background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8))))
+     .clickable(onClick = enter),
+    contentAlignment = Alignment.Center
+   ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+     Text("MASUK", fontWeight = FontWeight.Bold, color = Color.White)
+     Spacer(Modifier.width(8.dp))
+     Icon(Icons.Default.ArrowForward, null, tint = Color.White)
+    }
    }
+   Text("Secure access • KOTA KITA ecosystem", color = MUTED, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
   }
  }
 }
