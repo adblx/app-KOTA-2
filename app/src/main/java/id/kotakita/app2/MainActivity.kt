@@ -155,10 +155,10 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    horizontalAlignment = Alignment.CenterHorizontally,
    verticalArrangement = Arrangement.Center
   ) {
-   BrandLogo(Modifier.size(112.dp))
+   BrandLogo(Modifier.size(120.dp))
    Spacer(Modifier.height(8.dp))
-   Text("KOTA KITA", fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-   Text("CONTROL CENTER", color = CYAN, fontSize = 11.sp, letterSpacing = 4.sp)
+   Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+   Text("CONTROL CENTER", color = CYAN, fontSize = 13.sp, letterSpacing = 4.sp)
    Spacer(Modifier.height(24.dp))
    Column(
     Modifier
@@ -243,10 +243,14 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     }
    }
    Spacer(Modifier.height(13.dp))
-   Text("Secure access • KOTA KITA ecosystem", color = MUTED, fontSize = 10.sp)
-   Spacer(Modifier.height(4.dp))
-   Text("KOTA KITA CONTROL CENTER • v1.0.0", color = Color(0xFF7183A8), fontSize = 9.sp, letterSpacing = 1.sp)
   }
+  Text(
+   "KOTA KITA CONTROL CENTER • v1.0.0",
+   color = Color(0xFF7183A8),
+   fontSize = 9.sp,
+   letterSpacing = 1.sp,
+   modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+  )
  }
 }
 
