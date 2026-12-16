@@ -71,10 +71,12 @@ fun App() {
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
-     "Pak Camat" -> listOf("Pesan Bot", "Temp Voice", "Channel", "Fitur", "Tampilan")
-     "Pak Polisi" -> listOf("Pesan Bot", "Moderasi", "Channel", "Fitur", "Tampilan")
-     "Kota FM" -> listOf("Kontrol Radio", "Channel", "Tampilan")
-     else -> listOf("Pesan Bot", "Channel", "Fitur", "Tampilan", "Perilaku Bot")
+     "Pak Camat" -> listOf("Welcome & DM", "Pengumuman", "Pertanyaan Streamer", "Temp Voice", "Rank & EXP", "KTP Warga", "Role Creation", "Embed Manager", "Channel", "Tampilan")
+     "Pak Polisi" -> listOf("Moderasi", "Poin Pelanggaran", "Hukuman", "Penjara", "Laporan", "Channel", "Tampilan")
+     "AI Manager" -> listOf("Analisis", "Proposal AI", "Publikasi", "Laporan Marketing", "Draft", "Channel", "Tampilan")
+     "AI Marketing" -> listOf("Audit Komunitas", "Profil Komunitas", "Tujuan Publikasi", "Analisis", "Laporan", "Polling", "Tugas Marketing", "Channel", "Tampilan")
+     "Kota FM" -> listOf("Kontrol Radio", "Stasiun", "Volume & Audio", "Voice Channel", "Monitoring", "Tampilan")
+     else -> listOf("Pesan Bot", "Channel", "Fitur", "Tampilan")
     }
     AlertDialog(onDismissRequest = { picker = "" }, containerColor = CARD2,
      title = { Text(if (picker == "bot") "Pilih Bot" else "Kategori Pengaturan") },
@@ -246,6 +248,121 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Selector("KATEGORI PENGATURAN", category, Icons.Default.Tune, chooseCategory)
    Text(category, fontSize = 20.sp, fontWeight = FontWeight.Bold)
    when (category) {
+    "Welcome & DM" -> {
+     ToggleSetting("Welcome Message", "Kirim sambutan saat member bergabung", true)
+     EditSetting("Konten Welcome", "Selamat datang di KOTA KITA, {user}!")
+     ToggleSetting("Welcome DM", "Kirim pesan sambutan melalui DM", true)
+     EditSetting("Konten DM", "Halo {user}, selamat datang di KOTA KITA.")
+     ToggleSetting("Farewell Message", "Kirim pesan saat member keluar", false)
+    }
+    "Pengumuman" -> {
+     EditSetting("Channel Pengumuman", "Pilih channel Discord")
+     EditSetting("Konten Pengumuman", "Tulis pengumuman untuk warga...")
+     Quick("Kirim Ulang Pengumuman", Icons.Default.Send, Modifier.fillMaxWidth()) {}
+    }
+    "Pertanyaan Streamer" -> {
+     ToggleSetting("Sistem Pertanyaan", "Aktifkan pertanyaan untuk calon streamer", true)
+     EditSetting("Channel Pertanyaan", "Pilih channel Discord")
+     EditSetting("Role Kreator", "Pilih role Discord")
+    }
+    "Rank & EXP" -> {
+     ToggleSetting("Rank Warga", "Aktifkan sistem rank", true)
+     EditSetting("EXP Chat", "Konfigurasi EXP chat")
+     EditSetting("EXP Voice", "Konfigurasi EXP voice")
+     ToggleSetting("Leaderboard", "Tampilkan peringkat warga", true)
+    }
+    "KTP Warga" -> {
+     ToggleSetting("KTP Warga", "Aktifkan profil identitas warga", true)
+     EditSetting("Format Nomor KTP", "Atur format identitas")
+    }
+    "Role Creation" -> {
+     ToggleSetting("Permintaan Role", "Izinkan warga mengajukan role", true)
+     EditSetting("Role Approval", "Pilih role pemberi persetujuan")
+    }
+    "Embed Manager" -> {
+     EditSetting("Channel Tujuan", "Pilih channel Discord")
+     EditSetting("Judul Embed", "Judul pesan")
+     EditSetting("Isi Embed", "Tulis isi pesan...")
+     EditSetting("Footer Embed", "KOTA KITA • Satu Kota, Banyak Cerita")
+    }
+    "Moderasi" -> {
+     ToggleSetting("Anti Spam", "Deteksi spam pesan", true)
+     ToggleSetting("Filter Kata", "Deteksi kata terlarang", true)
+     EditSetting("Channel Log Moderasi", "Pilih channel Discord")
+    }
+    "Poin Pelanggaran" -> {
+     EditSetting("Poin Warning", "Atur bobot pelanggaran")
+     EditSetting("Ambang Hukuman", "Atur batas poin")
+    }
+    "Hukuman" -> {
+     ToggleSetting("Warning", "Aktifkan peringatan", true)
+     ToggleSetting("Timeout", "Aktifkan timeout", true)
+     ToggleSetting("Kick / Ban", "Aktifkan tindakan moderasi", true)
+    }
+    "Penjara" -> {
+     ToggleSetting("Sistem Penjara", "Aktifkan hukuman penjara", true)
+     EditSetting("Role Penjara", "Pilih role Discord")
+     EditSetting("Channel Penjara", "Pilih channel Discord")
+    }
+    "Laporan" -> {
+     EditSetting("Channel Laporan", "Pilih channel Discord")
+     ToggleSetting("Notifikasi Laporan", "Kirim notifikasi laporan", true)
+    }
+    "Analisis" -> {
+     ToggleSetting("Analisis Komunitas", "Aktifkan analisis aktivitas komunitas", true)
+     Quick("Jalankan Analisis", Icons.Default.Analytics, Modifier.fillMaxWidth()) {}
+    }
+    "Proposal AI" -> {
+     ToggleSetting("Review Proposal", "Aktifkan pemeriksaan proposal", true)
+     Quick("Uji Proposal", Icons.Default.Science, Modifier.fillMaxWidth()) {}
+    }
+    "Publikasi" -> {
+     EditSetting("Channel Publikasi", "Pilih channel Discord")
+     EditSetting("Instruksi Publikasi", "Tulis instruksi...")
+     Quick("Publikasikan Draft", Icons.Default.Send, Modifier.fillMaxWidth()) {}
+    }
+    "Laporan Marketing" -> {
+     Quick("Lihat Laporan Marketing", Icons.Default.Assessment, Modifier.fillMaxWidth()) {}
+     Quick("Analisis Marketing", Icons.Default.QueryStats, Modifier.fillMaxWidth()) {}
+    }
+    "Draft" -> {
+     EditSetting("Konten Draft", "Tulis draft publikasi...")
+     Quick("Kirim Draft ke Manager", Icons.Default.Send, Modifier.fillMaxWidth()) {}
+    }
+    "Audit Komunitas" -> {
+     Quick("Jalankan Audit", Icons.Default.Search, Modifier.fillMaxWidth()) {}
+     ToggleSetting("Audit Terjadwal", "Jalankan audit otomatis berkala", true)
+    }
+    "Profil Komunitas" -> {
+     EditSetting("Profil Komunitas", "Deskripsikan komunitas KOTA KITA")
+     Quick("Simpan Profil", Icons.Default.Save, Modifier.fillMaxWidth()) {}
+    }
+    "Tujuan Publikasi" -> {
+     EditSetting("Channel Target", "Pilih channel publikasi")
+     Quick("Periksa Tujuan & Izin", Icons.Default.Security, Modifier.fillMaxWidth()) {}
+    }
+    "Polling" -> {
+     EditSetting("Pertanyaan Polling", "Tulis pertanyaan...")
+     EditSetting("Pilihan Polling", "Pisahkan pilihan dengan koma")
+    }
+    "Tugas Marketing" -> {
+     Quick("Lihat Status Tugas", Icons.Default.TaskAlt, Modifier.fillMaxWidth()) {}
+     Quick("Retry Tugas Gagal", Icons.Default.Refresh, Modifier.fillMaxWidth()) {}
+    }
+    "Stasiun" -> {
+     Selector("STASIUN RADIO", "Pilih stasiun", Icons.Default.Radio) {}
+    }
+    "Volume & Audio" -> {
+     EditSetting("Volume Default", "50%")
+     EditSetting("Sumber Audio", "URL stream")
+    }
+    "Voice Channel" -> {
+     EditSetting("Voice Channel Kota FM", "Pilih channel Discord")
+    }
+    "Monitoring" -> {
+     Quick("Periksa Status Streaming", Icons.Default.MonitorHeart, Modifier.fillMaxWidth()) {}
+     Quick("Reconnect Radio", Icons.Default.Refresh, Modifier.fillMaxWidth()) {}
+    }
     "Pesan Bot" -> {
      ToggleSetting("Pesan Selamat Datang", "Kirim pesan saat anggota bergabung", true)
      ToggleSetting("Pesan Perpisahan", "Kirim pesan saat anggota keluar", false)
