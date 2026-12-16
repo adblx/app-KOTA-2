@@ -128,7 +128,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var message by remember { mutableStateOf("") }
  val cityBackground = remember {
   runCatching {
-   BitmapFactory.decodeStream(context.assets.open("login_city_bg.webp"))?.asImageBitmap()
+   BitmapFactory.decodeStream(context.assets.open("login_city_bg.png"))?.asImageBitmap()
   }.getOrNull()
  }
 
