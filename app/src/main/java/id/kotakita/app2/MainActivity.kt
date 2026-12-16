@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
@@ -56,6 +58,7 @@ fun App() {
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
+   CitySilhouette(Modifier.fillMaxSize())
    if (page == "Login") Login(user, { user = it }, pass, { pass = it }) { page = "Home" }
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -193,7 +196,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   item { Section("Akses Cepat", "Jalan pintas fitur utama") }
   item { Column(Modifier.padding(horizontal = 17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Quick("Pengaturan Bot", Icons.Default.Tune, Modifier.weight(1f)) { navigate("Pengaturan") }; Quick("Log Aktivitas", Icons.Default.ReceiptLong, Modifier.weight(1f)) { navigate("Log") } }
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Quick("Kontrol Radio", Icons.Default.Radio, Modifier.weight(1f)) { navigate("Radio") }; Quick("Monitoring", Icons.Default.MonitorHeart, Modifier.weight(1f)) { navigate("Log") } }
+   Quick("Monitoring", Icons.Default.MonitorHeart, Modifier.fillMaxWidth()) { navigate("Log") }
   } }
   item { Section("Aktivitas Terbaru", "Contoh riwayat sistem") }
   item { Column(Modifier.padding(horizontal = 17.dp).background(CARD, RoundedCornerShape(15.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -438,14 +441,48 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 @Composable fun Nav(current: String, choose: (String) -> Unit) {
- val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Radio" to Icons.Default.Radio, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
- Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).navigationBarsPadding().padding(top = 9.dp, bottom = 7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-  items.forEach { (name, icon) ->
-   val active = current == name
-   Column(Modifier.weight(1f).clickable { choose(name) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
-    Spacer(Modifier.height(3.dp)); Text(name, color = if (active) CYAN else MUTED, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-   }
+ val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
+ Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).navigationBarsPadding().padding(top = 7.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+  items.take(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
+  Box(Modifier.weight(1f).clickable { choose("Home") }.padding(vertical = 1.dp), contentAlignment = Alignment.Center) {
+   BrandLogo(Modifier.size(42.dp))
   }
+  items.drop(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
+ }
+}
+@Composable private fun RowScope.NavItem(name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
+ Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+  Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
+  Spacer(Modifier.height(3.dp))
+  Text(name, color = if (active) CYAN else MUTED, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+ }
+}
+@Composable private fun CitySilhouette(modifier: Modifier = Modifier) {
+ Canvas(modifier) {
+  val w = size.width
+  val h = size.height
+  val p = Path().apply {
+   moveTo(0f, h * .88f)
+   lineTo(w * .06f, h * .88f); lineTo(w * .06f, h * .79f)
+   lineTo(w * .11f, h * .79f); lineTo(w * .11f, h * .84f)
+   lineTo(w * .16f, h * .84f); lineTo(w * .16f, h * .73f)
+   lineTo(w * .21f, h * .73f); lineTo(w * .21f, h * .81f)
+   lineTo(w * .27f, h * .81f); lineTo(w * .27f, h * .69f)
+   lineTo(w * .32f, h * .69f); lineTo(w * .32f, h * .77f)
+   lineTo(w * .38f, h * .77f); lineTo(w * .38f, h * .65f)
+   lineTo(w * .43f, h * .65f); lineTo(w * .43f, h * .78f)
+   lineTo(w * .49f, h * .78f); lineTo(w * .49f, h * .71f)
+   lineTo(w * .55f, h * .71f); lineTo(w * .55f, h * .82f)
+   lineTo(w * .61f, h * .82f); lineTo(w * .61f, h * .68f)
+   lineTo(w * .66f, h * .68f); lineTo(w * .66f, h * .78f)
+   lineTo(w * .72f, h * .78f); lineTo(w * .72f, h * .72f)
+   lineTo(w * .77f, h * .72f); lineTo(w * .77f, h * .83f)
+   lineTo(w * .83f, h * .83f); lineTo(w * .83f, h * .75f)
+   lineTo(w * .88f, h * .75f); lineTo(w * .88f, h * .81f)
+   lineTo(w * .94f, h * .81f); lineTo(w * .94f, h * .77f)
+   lineTo(w, h * .77f); lineTo(w, h)
+   lineTo(0f, h); close()
+  }
+  drawPath(p, Color(0xFF1B3150).copy(alpha = .48f))
  }
 }
