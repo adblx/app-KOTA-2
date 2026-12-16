@@ -27,15 +27,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private val BG = Color(0xFF090D18)
 private val CARD = Color(0xFF151F32)
@@ -154,7 +150,6 @@ fun BrandLogo(modifier: Modifier = Modifier) {
 @Composable
 fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, setupExists: Boolean, onLogin: (String, String) -> Boolean, onCreateSetup: (String) -> Unit) {
  val context = LocalContext.current
- val scope = rememberCoroutineScope()
  var isLoading by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
  var createSetup by remember { mutableStateOf(false) }
