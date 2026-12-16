@@ -75,8 +75,8 @@ fun App() {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it }, setupPin.isNotBlank(),
     onLogin = { enteredUser, enteredPass ->
-     if (enteredUser == "demo" && enteredPass == "kota123") { role = "Owner"; user = "demo"; pass = ""; page = "Home" }
-     else if (enteredUser == "setup" && setupPin.isNotBlank() && enteredPass == setupPin) { role = "Setup"; user = "setup"; pass = ""; page = "Home" }
+     if (enteredUser == "demo" && enteredPass == "kota123") { role = "Owner"; user = "demo"; pass = ""; page = "Home"; true }
+     else if (enteredUser == "setup" && setupPin.isNotBlank() && enteredPass == setupPin) { role = "Setup"; user = "setup"; pass = ""; page = "Home"; true }
      else false
     },
     onCreateSetup = { pin ->
