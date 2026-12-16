@@ -6,7 +6,6 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
@@ -58,7 +56,6 @@ fun App() {
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
-   CitySilhouette(Modifier.fillMaxSize())
    if (page == "Login") Login(user, { user = it }, pass, { pass = it }) { page = "Home" }
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -455,34 +452,5 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
   Spacer(Modifier.height(3.dp))
   Text(name, color = if (active) CYAN else MUTED, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
- }
-}
-@Composable private fun CitySilhouette(modifier: Modifier = Modifier) {
- Canvas(modifier) {
-  val w = size.width
-  val h = size.height
-  val p = Path().apply {
-   moveTo(0f, h * .88f)
-   lineTo(w * .06f, h * .88f); lineTo(w * .06f, h * .79f)
-   lineTo(w * .11f, h * .79f); lineTo(w * .11f, h * .84f)
-   lineTo(w * .16f, h * .84f); lineTo(w * .16f, h * .73f)
-   lineTo(w * .21f, h * .73f); lineTo(w * .21f, h * .81f)
-   lineTo(w * .27f, h * .81f); lineTo(w * .27f, h * .69f)
-   lineTo(w * .32f, h * .69f); lineTo(w * .32f, h * .77f)
-   lineTo(w * .38f, h * .77f); lineTo(w * .38f, h * .65f)
-   lineTo(w * .43f, h * .65f); lineTo(w * .43f, h * .78f)
-   lineTo(w * .49f, h * .78f); lineTo(w * .49f, h * .71f)
-   lineTo(w * .55f, h * .71f); lineTo(w * .55f, h * .82f)
-   lineTo(w * .61f, h * .82f); lineTo(w * .61f, h * .68f)
-   lineTo(w * .66f, h * .68f); lineTo(w * .66f, h * .78f)
-   lineTo(w * .72f, h * .78f); lineTo(w * .72f, h * .72f)
-   lineTo(w * .77f, h * .72f); lineTo(w * .77f, h * .83f)
-   lineTo(w * .83f, h * .83f); lineTo(w * .83f, h * .75f)
-   lineTo(w * .88f, h * .75f); lineTo(w * .88f, h * .81f)
-   lineTo(w * .94f, h * .81f); lineTo(w * .94f, h * .77f)
-   lineTo(w, h * .77f); lineTo(w, h)
-   lineTo(0f, h); close()
-  }
-  drawPath(p, Color(0xFF1B3150).copy(alpha = .48f))
  }
 }
