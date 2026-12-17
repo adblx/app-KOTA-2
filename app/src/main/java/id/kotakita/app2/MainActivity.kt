@@ -88,6 +88,7 @@ fun App() {
        "Home" -> Home(bot) { page = it }
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> Logs()
+       "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
        else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
@@ -294,10 +295,25 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun Header(title: String, sub: String) {
- Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 17.dp)) {
-  Text("KOTA KITA  /  CONTROL CENTER", color = CYAN, fontSize = 10.sp, letterSpacing = 1.3.sp)
-  Spacer(Modifier.height(7.dp)); Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+@Composable fun Header(title: String, sub: String, onNotifications: (() -> Unit)? = null) {
+ Column(
+  Modifier.fillMaxWidth()
+   .background(Brush.horizontalGradient(listOf(Color(0xFF111018), Color(0xFF17131F), Color(0xFF101018))))
+   .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 17.dp)
+ ) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+   Column(Modifier.weight(1f)) {
+    Text("KOTA KITA", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+    Text("Control Center", color = Color(0xFFB7AFCB), fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = .5.sp)
+   }
+   if (onNotifications != null) {
+    IconButton(onClick = onNotifications) {
+     Icon(Icons.Default.NotificationsNone, contentDescription = "Notifikasi", tint = Color.White, modifier = Modifier.size(23.dp))
+    }
+   }
+  }
+  Spacer(Modifier.height(13.dp))
+  Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
   Text(sub, color = MUTED, fontSize = 12.sp)
  }
 }
@@ -327,7 +343,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 @Composable fun Home(selected: String, navigate: (String) -> Unit) {
  LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-  item { Header("Dashboard", "Pusat kendali seluruh bot KOTA KITA") }
+  item { Header("Dashboard", "Pusat kendali seluruh bot KOTA KITA") { navigate("Notifikasi") } }
   item {
    Card(Modifier.padding(horizontal = 17.dp).fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = CARD2), shape = RoundedCornerShape(22.dp)) {
     Column(Modifier.padding(16.dp)) {
@@ -349,14 +365,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   } }
   item { Section("Akses Cepat", "Jalan pintas fitur utama") }
   item { Column(Modifier.padding(horizontal = 17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Quick("Pengaturan Bot", Icons.Default.Tune, Modifier.weight(1f)) { navigate("Pengaturan") }; Quick("Log Aktivitas", Icons.Default.ReceiptLong, Modifier.weight(1f)) { navigate("Log") } }
-   Quick("Monitoring", Icons.Default.MonitorHeart, Modifier.fillMaxWidth()) { navigate("Log") }
-  } }
-  item { Section("Aktivitas Terbaru", "Contoh riwayat sistem") }
-  item { Column(Modifier.padding(horizontal = 17.dp).background(CARD, RoundedCornerShape(15.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-   Activity("Bot berhasil terhubung", "Pak Camat • Baru saja", Icons.Default.CheckCircle, GREEN)
-   Activity("Konfigurasi pesan diperbarui", "AI Marketing • 12 menit lalu", Icons.Default.Edit, CYAN)
-   Activity("Radio siap diputar", "Kota FM • 25 menit lalu", Icons.Default.Radio, PURPLE)
+   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Quick("Pengaturan Bot", Icons.Default.Tune, Modifier.weight(1f)) { navigate("Pengaturan") }; Quick("Monitoring", Icons.Default.MonitorHeart, Modifier.weight(1f)) { navigate("Log") } }
   } }
   item { Section("System Health", "Kondisi layanan pendukung") }
   item { Row(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(15.dp)).padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -558,6 +567,21 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Activity("Pak Polisi berhasil online", "Hari ini • 08:10", Icons.Default.CheckCircle, GREEN)
   }
  } }
+}
+
+@Composable fun Notifications() {
+ LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+  item { Header("Notifikasi", "Pemberitahuan dan aktivitas seluruh bot") }
+  item {
+   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Activity("Pak Camat berhasil online", "Hari ini • 09:42", Icons.Default.CheckCircle, GREEN)
+    Activity("Pesan welcome diperbarui", "Hari ini • 09:20", Icons.Default.Edit, CYAN)
+    Activity("Kota FM mulai streaming", "Hari ini • 08:55", Icons.Default.Radio, PURPLE)
+    Activity("AI Manager kehilangan koneksi", "Hari ini • 08:31", Icons.Default.Warning, Color(0xFFFFB45C))
+    Activity("Pak Polisi berhasil online", "Hari ini • 08:10", Icons.Default.CheckCircle, GREEN)
+   }
+  }
+ }
 }
 @Composable fun RadioPage() {
  Column(Modifier.fillMaxSize()) {
