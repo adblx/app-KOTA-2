@@ -110,9 +110,9 @@ h+=`<div class="a" style="${at(49,y+22,55,55)}border-radius:50%;background:${c};
 return h}},
 
 profile:{w:766,h:916,nav:'profile',html(){let h=I('back',33,76,46,'#cfd1ff',act('back'),2.800)+T(137,79,'Profil',31,{w:500})+I('gear',679,77,44,'#c3c6ff',go('set'))
-+IMG('avatar.png',297,92,172,172)+IMG('cambadge.png',433,216,46,46)+Tc(383,277,'Alif Rizky Ilahi',34,{w:700})+Tc(383,324,'@rizky | Owner',22,{col:'#b4b7e0'})
++IMG('avatar.png',297,92,172,172)+IMG('cambadge.png',433,216,46,46)+Tc(383,277,window.KotaNative?window.KotaNative.profileUser():'Pengguna',34,{w:700})+Tc(383,324,'@'+(window.KotaNative?window.KotaNative.profileUser():'pengguna')+' | '+(window.KotaNative?window.KotaNative.profileRole():'Pengguna'),22,{col:'#b4b7e0'})
 +C(27,372,711,164,'border-radius:28px');
-[['idc','ID Pengguna','1122334455',405],['role','Role','',455],['date','Bergabung Sejak','15 Des 2025 • 14:20',504]].forEach(r=>{h+=I(r[0],70,r[3]-16,32,'#a9adea')+T(122,r[3]-14,r[1],22,{col:r[0]=='role'?'#fff':'#b4b7e0'})+T(395,r[3]-14,r[2],22,{s:'width:300px;text-align:right'})});
+[['idc','ID Pengguna','Belum tersedia',405],['role','Role','',455],['date','Bergabung Sejak','Belum tersedia',504]].forEach(r=>{h+=I(r[0],70,r[3]-16,32,'#a9adea')+T(122,r[3]-14,r[1],22,{col:r[0]=='role'?'#fff':'#b4b7e0'})+T(395,r[3]-14,r[2],22,{s:'width:300px;text-align:right'})});
 h+=I('crown',605,443,23,'#ffb82e')+T(633,441,'Owner',22,{col:'#ffb82e',w:500})+C(27,558,711,234,'border-radius:28px');
 [['users','Pengaturan Akun','acc',590],['bell','Notifikasi','notif',647],['info','Tentang Aplikasi','about',705],['logout','Keluar','logout',763]].forEach((r,i)=>{h+=`<div class="a tap" ${act(r[2])} style="${at(28,r[3]-28,709,57)}${i?'border-top:1.500px solid #262a52':''}"></div><div style="pointer-events:none">`+I(r[0],56,r[3]-17,34,r[0]=='logout'?'#ff7b94':'#e2e4ff')+T(143,r[3]-14,r[1],22,{w:500})+I('right',686,r[3]-15,30,'#aeb2f0','',2.600)+`</div>`});
 return h}},
@@ -171,7 +171,7 @@ play(){playing=!playing;paintPlay()},
 acc(){toast('Pengaturan akun belum tersedia di versi contoh')},
 about(){sheet('Tentang Aplikasi',['KOTA KITA Control Center v1.0.0\nVersi tampilan: data masih contoh, belum tersambung ke bot.'])},
 logout(){hist=[];show('login')}};
-document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const g=e.target.closest('[data-go]'),a=e.target.closest('[data-act]');if(g){if((cur==='home'||cur==='log')&&['log','set','profile','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}});
+document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const g=e.target.closest('[data-go]'),a=e.target.closest('[data-act]');if(g){if(['home','log','profile'].includes(cur)&&['log','set','profile','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');if(cur==='profile'&&n==='logout'&&window.KotaNative){window.KotaNative.logout();return}A[n](v)}});
 document.addEventListener('input',e=>{if(e.target.id=='vol'){vol=+e.target.value;store.set('vol',vol);paintVol()}});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const m=msg();m.text=$('txt').value;m.img=c.toDataURL('image/jpeg',.85);store.set(key(),m);render()};im.src=r.result};r.readAsDataURL(f);e.target.value=''};
 let lw=innerWidth,lh=innerHeight;addEventListener('resize',()=>{if(innerWidth!=lw||Math.abs(innerHeight-lh)>250&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){lw=innerWidth;lh=innerHeight;render()}});
