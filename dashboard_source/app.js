@@ -113,7 +113,7 @@ profile:{w:766,h:916,nav:'profile',html(){let h=I('back',33,76,46,'#cfd1ff',act(
 +IMG('avatar.png',297,92,172,172)+IMG('cambadge.png',433,216,46,46)+Tc(383,277,window.KotaNative?window.KotaNative.profileUser():'Pengguna',34,{w:700})+Tc(383,324,'@'+(window.KotaNative?window.KotaNative.profileUser():'pengguna')+' | '+(window.KotaNative?window.KotaNative.profileRole():'Pengguna'),22,{col:'#b4b7e0'})
 +C(27,372,711,164,'border-radius:28px');
 [['idc','ID Pengguna','Belum tersedia',405],['role','Role','',455],['date','Bergabung Sejak','Belum tersedia',504]].forEach(r=>{h+=I(r[0],70,r[3]-16,32,'#a9adea')+T(122,r[3]-14,r[1],22,{col:r[0]=='role'?'#fff':'#b4b7e0'})+T(395,r[3]-14,r[2],22,{s:'width:300px;text-align:right'})});
-h+=I('crown',605,443,23,'#ffb82e')+T(633,441,'Owner',22,{col:'#ffb82e',w:500})+C(27,558,711,234,'border-radius:28px');
+h+=I('crown',605,443,23,'#ffb82e')+T(633,441,window.KotaNative?window.KotaNative.profileRole():'Pengguna',22,{col:'#ffb82e',w:500})+C(27,558,711,234,'border-radius:28px');
 [['users','Pengaturan Akun','acc',590],['bell','Notifikasi','notif',647],['info','Tentang Aplikasi','about',705],['logout','Keluar','logout',763]].forEach((r,i)=>{h+=`<div class="a tap" ${act(r[2])} style="${at(28,r[3]-28,709,57)}${i?'border-top:1.500px solid #262a52':''}"></div><div style="pointer-events:none">`+I(r[0],56,r[3]-17,34,r[0]=='logout'?'#ff7b94':'#e2e4ff')+T(143,r[3]-14,r[1],22,{w:500})+I('right',686,r[3]-15,30,'#aeb2f0','',2.600)+`</div>`});
 return h}},
 
@@ -155,7 +155,7 @@ let draft=null;
 const A={
 login(){const u=$('uid').value.trim(),p=$('pw').value;if(!u||!p)return toast('Isi ID Discord dan Password dulu');$('pw').blur();hist=[];show('home')},
 eye(){const p=$('pw'),h=p.type=='password';p.type=h?'text':'password';document.querySelector('[data-act=eye]').innerHTML=svg(h?'eye':'eyeoff')},
-back(){if(cur==='log'&&window.KotaNative){window.KotaNative.navigate('home');return}goBack()},
+back(){if((cur==='log'||cur==='profile')&&window.KotaNative){window.KotaNative.navigate('home');return}goBack()},
 menu(){const to=['set','log','radio','profile'];sheet('Menu',['Pengaturan Bot','Log Aktivitas','Kontrol Radio','Profil'],i=>show(to[i]))},
 notif(){sheet('Notifikasi',['Pak Polisi — Terjadi error: API timeout (09:32)','AI Manager — Bot kembali online (09:28)'])},
 detail(){sheet('Monitoring Sistem (data contoh)',['Bot terdaftar: 5\nOnline: 4 • Offline: 1\nUptime: 99.8%'])},
