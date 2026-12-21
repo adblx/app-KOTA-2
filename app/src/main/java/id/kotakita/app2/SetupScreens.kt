@@ -1,6 +1,5 @@
 package id.kotakita.app2
 
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -14,12 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.SettingsEthernet
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import org.json.JSONArray
 
 private val SETUP_BG = Color(0xFF090D18)
 private val SETUP_CARD = Color(0xFF151F32)
@@ -40,10 +36,9 @@ fun SetupHome(openConnection: () -> Unit, openAccounts: () -> Unit, logout: () -
     Column(Modifier.fillMaxSize().background(SETUP_BG)) {
         Header("Konfigurasi Awal", "Siapkan koneksi dan akun KOTA KITA")
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SetupAction("Sambungan Aplikasi", "Atur alamat backend / API untuk aplikasi ini", Icons.Default.SettingsEthernet, openConnection)
-            SetupAction("Pembuatan Akun Pengguna", "Buat akun Owner pertama atau akun pengguna lainnya", Icons.Default.PersonAdd, openAccounts)
-            Spacer(Modifier.height(8.dp))
-            Text("Mode Setup hanya memiliki akses ke dua pengaturan ini.", color = SETUP_MUTED, fontSize = 11.sp)
+            SetupAction("Sambungan Aplikasi", "Atur dan uji alamat backend / API", Icons.Default.SettingsEthernet, openConnection)
+            SetupAction("Pembuatan Akun Owner", "Buat Owner pertama melalui backend server", Icons.Default.PersonAdd, openAccounts)
+            Text("Mode Setup hanya memiliki akses ke konfigurasi awal.", color = SETUP_MUTED, fontSize = 11.sp)
             OutlinedButton(onClick = logout, modifier = Modifier.fillMaxWidth()) { Text("Keluar dari Setup") }
         }
     }
@@ -51,10 +46,7 @@ fun SetupHome(openConnection: () -> Unit, openAccounts: () -> Unit, logout: () -
 
 @Composable
 private fun SetupAction(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(16.dp)).clickable(onClick = click).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(16.dp)).clickable(onClick = click).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = SETUP_ACCENT, modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -66,128 +58,140 @@ private fun SetupAction(title: String, detail: String, icon: androidx.compose.ui
     }
 }
 
+private data class ServerAccount(val id: String, val username: String, val role: String, val active: Boolean)
+
 @Composable
-fun UserManagementScreen(context: Context, back: () -> Unit) {
-    var accounts by remember { mutableStateOf(LocalAccounts.all(context)) }
-    var ownerExists by remember { mutableStateOf(LocalAccounts.ownerExists(context)) }
+fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setupPin: String, back: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var accounts by remember { mutableStateOf<List<ServerAccount>>(emptyList()) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var selectedRole by remember(ownerExists) { mutableStateOf(if (ownerExists) "Admin" else "Owner") }
+    var selectedRole by remember { mutableStateOf("Pengurus") }
+    var roleMenu by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var ownerExists by remember { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    val filteredAccounts = accounts.filter { it.username.contains(searchQuery.trim(), ignoreCase = true) }
-    val roles = if (ownerExists) listOf("Admin", "Operator", "Viewer") else listOf("Owner")
+    var deleteTarget by remember { mutableStateOf<ServerAccount?>(null) }
+    val filtered = accounts.filter { it.username.contains(searchQuery.trim(), ignoreCase = true) }
+    val roles = listOf("Owner", "Pengurus", "Developer")
+
+    fun load() {
+        scope.launch {
+            busy = true
+            try {
+                if (isSetup) ownerExists = ControlCenterApi.setupStatus(baseUrl).optBoolean("owner_exists")
+                else {
+                    val array = ControlCenterApi.accounts(baseUrl, token).optJSONArray("accounts") ?: JSONArray()
+                    accounts = (0 until array.length()).mapNotNull { i ->
+                        val a = array.optJSONObject(i) ?: return@mapNotNull null
+                        ServerAccount(a.optString("id"), a.optString("username"), a.optString("role"), a.optBoolean("active"))
+                    }
+                }
+            } catch (e: Exception) { message = e.message ?: "Gagal memuat data server."; error = true }
+            finally { busy = false }
+        }
+    }
+    LaunchedEffect(baseUrl, token, isSetup) { load() }
 
     Column(Modifier.fillMaxSize().background(SETUP_BG)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali") }
+            IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, null) }
             Column(Modifier.weight(1f)) {
-                Text("Manajemen Pengguna", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Buat akun dan tentukan hak akses", color = SETUP_MUTED, fontSize = 11.sp)
+                Text(if (isSetup) "Buat Owner Pertama" else "Manajemen Akun", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Data akun tersimpan di backend server", color = SETUP_MUTED, fontSize = 11.sp)
             }
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 17.dp, end = 17.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 17.dp, end = 17.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (ownerExists) "Buat Akun Pengguna" else "Buat Akun Owner Pertama", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(
-                        if (ownerExists) "Akun Owner sudah tersedia. Buat akun Admin, Operator, atau Viewer."
-                        else "Belum ada Owner. Buat akun Owner di sini untuk menjadi pemilik utama aplikasi.",
-                        color = SETUP_MUTED, fontSize = 11.sp
-                    )
-                    OutlinedTextField(username, { username = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
-                    OutlinedTextField(password, { password = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password (minimal 8 karakter)") }, visualTransformation = PasswordVisualTransformation())
-                    Text("ROLE AKUN", color = SETUP_MUTED, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        roles.forEach { role ->
-                            FilterChip(selected = selectedRole == role, onClick = { selectedRole = role }, label = { Text(role, fontSize = 10.sp) })
+                    Text(if (isSetup) "Bootstrap Owner" else "Buat Akun Pengguna", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (isSetup) "Owner pertama hanya dapat dibuat satu kali." else "ID dibuat otomatis oleh server. Pilih role akun.", color = SETUP_MUTED, fontSize = 11.sp)
+                    if (isSetup && ownerExists) {
+                        Text("Owner pertama sudah dibuat. Keluar dari Setup lalu login dengan akun Owner.", color = Color(0xFF45D9A0), fontSize = 12.sp)
+                    } else {
+                        OutlinedTextField(username, { username = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
+                        OutlinedTextField(password, { password = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password (minimal 8 karakter)") }, visualTransformation = PasswordVisualTransformation())
+                        if (!isSetup) {
+                            Box {
+                                OutlinedButton(onClick = { roleMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(when (selectedRole) { "Owner" -> "👑 Owner"; "Pengurus" -> "👤 Pengurus"; else -> "🖥️ Developer" })
+                                }
+                                DropdownMenu(expanded = roleMenu, onDismissRequest = { roleMenu = false }) {
+                                    roles.forEach { r -> DropdownMenuItem(text = { Text(when (r) { "Owner" -> "👑 Owner"; "Pengurus" -> "👤 Pengurus"; else -> "🖥️ Developer" }) }, onClick = { selectedRole = r; roleMenu = false }) }
+                                }
+                            }
+                        }
+                        Button(enabled = !busy && baseUrl.isNotBlank(), onClick = {
+                            scope.launch {
+                                busy = true; message = ""; error = false
+                                try {
+                                    if (isSetup) {
+                                        ControlCenterApi.bootstrap(baseUrl, setupPin, username.trim(), password)
+                                        ownerExists = true
+                                        message = "Owner berhasil dibuat di server. Keluar dari Setup untuk login."
+                                    } else {
+                                        ControlCenterApi.createAccount(baseUrl, token, username.trim(), password, selectedRole)
+                                        message = "Akun berhasil dibuat di server."
+                                        load()
+                                    }
+                                    username = ""; password = ""
+                                } catch (e: Exception) { message = e.message ?: "Permintaan gagal."; error = true }
+                                finally { busy = false }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text(if (isSetup) "Buat Owner Pertama" else "Buat Akun") }
                         }
                     }
-                    Button(
-                        onClick = {
-                            val result = LocalAccounts.create(context, username, password, selectedRole)
-                            if (result == null) {
-                                message = "Akun $selectedRole berhasil dibuat di perangkat ini."
-                                error = false
-                                username = ""
-                                password = ""
-                                accounts = LocalAccounts.all(context)
-                                ownerExists = LocalAccounts.ownerExists(context)
-                                selectedRole = if (ownerExists) "Admin" else "Owner"
-                            } else {
-                                message = result
-                                error = true
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Buat Akun") }
                     if (message.isNotBlank()) Text(message, color = if (error) Color(0xFFFF9A9A) else Color(0xFF45D9A0), fontSize = 11.sp)
                 }
             }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 5.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Daftar Akun Pengguna", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                        IconButton(onClick = {
-                            searchExpanded = !searchExpanded
-                            if (!searchExpanded) searchQuery = ""
-                        }) {
-                            Icon(
-                                if (searchExpanded) Icons.Default.Close else Icons.Default.Search,
-                                contentDescription = if (searchExpanded) "Tutup pencarian" else "Cari akun",
-                                tint = SETUP_ACCENT
-                            )
+            if (!isSetup) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Daftar Akun Pengguna", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) {
+                                Icon(if (searchExpanded) Icons.Default.Close else Icons.Default.Search, "Cari akun", tint = SETUP_ACCENT)
+                            }
+                        }
+                        AnimatedVisibility(searchExpanded, enter = fadeIn(tween(180)) + expandVertically(tween(220)), exit = fadeOut(tween(120)) + shrinkVertically(tween(180))) {
+                            OutlinedTextField(searchQuery, { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari nama pengguna") }, placeholder = { Text("Contoh: lisa") })
                         }
                     }
-                    AnimatedVisibility(
-                        visible = searchExpanded,
-                        enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                        exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Cari nama pengguna") },
-                            placeholder = { Text("Contoh: lisa") },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Hapus pencarian")
-                                    }
-                                }
-                            }
-                        )
-                    }
                 }
-            }
-            if (accounts.isEmpty()) {
-                item { Text("Belum ada akun. Buat Owner pertama untuk memulai.", color = SETUP_MUTED, fontSize = 11.sp) }
-            } else if (filteredAccounts.isEmpty()) {
-                item { Text("Tidak ada akun yang cocok dengan \"$searchQuery\".", color = SETUP_MUTED, fontSize = 11.sp) }
-            } else {
-                items(filteredAccounts) { account ->
+                if (accounts.isEmpty()) item { Text(if (busy) "Memuat akun..." else "Belum ada akun.", color = SETUP_MUTED, fontSize = 11.sp) }
+                else if (filtered.isEmpty()) item { Text("Tidak ada akun yang cocok dengan \"$searchQuery\".", color = SETUP_MUTED, fontSize = 11.sp) }
+                else items(filtered, key = { it.id }) { a ->
+                    var menu by remember(a.id) { mutableStateOf(false) }
                     Row(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(13.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Cloud, null, tint = SETUP_ACCENT)
                         Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(account.username, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(account.role, color = SETUP_MUTED, fontSize = 10.sp)
+                        Column(Modifier.weight(1f)) { Text(a.username, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(a.role, color = SETUP_MUTED, fontSize = 10.sp) }
+                        Box {
+                            TextButton(onClick = { menu = true }) { Text(if (a.active) "Aktif" else "Nonaktif") }
+                            DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem(text = { Text(if (a.active) "Nonaktifkan" else "Aktifkan") }, onClick = {
+                                    menu = false
+                                    scope.launch { try { ControlCenterApi.setActive(baseUrl, token, a.id, !a.active); load() } catch (e: Exception) { message = e.message ?: "Gagal."; error = true } }
+                                })
+                                DropdownMenuItem(text = { Text("Hapus akun", color = Color(0xFFFF9A9A)) }, onClick = { menu = false; deleteTarget = a })
+                            }
                         }
-                        if (account.role == "Owner") Text("UTAMA", color = SETUP_ACCENT, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            item {
-                Text("Catatan: akun saat ini disimpan lokal dengan password yang di-hash. Setelah backend Wispbyte tersedia, penyimpanan ini dipindahkan ke database server.", color = SETUP_MUTED, fontSize = 10.sp, lineHeight = 15.sp)
-            }
         }
+    }
+    deleteTarget?.let { a ->
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Hapus akun?") }, text = { Text("Akun ${a.username} akan dihapus permanen dari server.") },
+            confirmButton = { TextButton(onClick = {
+                deleteTarget = null
+                scope.launch { try { ControlCenterApi.deleteAccount(baseUrl, token, a.id); load() } catch (e: Exception) { message = e.message ?: "Gagal menghapus akun."; error = true } }
+            }) { Text("Hapus", color = Color(0xFFFF9A9A)) } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Batal") } })
     }
 }
