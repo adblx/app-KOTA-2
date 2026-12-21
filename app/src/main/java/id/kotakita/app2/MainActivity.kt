@@ -116,10 +116,16 @@ fun App() {
     onLogin = { enteredUser, enteredPass ->
      when {
       enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; apiToken = ""; pass = ""; page = "Home"; null }
-      enteredUser == "setup" && enteredPass == SETUP_PIN -> try {
-       setupToken = if (connectionUrl.isNotBlank()) ControlCenterApi.setupSession(connectionUrl, enteredPass).getString("token") else ""
+      enteredUser == "setup" && enteredPass == SETUP_PIN -> {
+       val setupAuth = if (connectionUrl.isNotBlank()) runCatching { ControlCenterApi.setupSession(connectionUrl, enteredPass) } else null
+       setupToken = setupAuth?.getOrNull()?.optString("token").orEmpty()
+       setupAuth?.exceptionOrNull()?.let { error ->
+        val entry = "${java.time.LocalDateTime.now()} • ERROR • SETUP_AUTH_FAILED • ${error.message ?: "Verifikasi Setup gagal."}"
+        localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
+        prefs.edit().putString("diagnostic_logs", localDiagnostics).apply()
+       }
        role = "Setup"; user = "setup"; apiToken = ""; pass = ""; page = "Setup"; null
-      } catch (e: Exception) { e.message ?: "PIN Setup tidak dapat diverifikasi oleh backend." }
+      }
       connectionUrl.isBlank() -> "Backend belum diatur. Masuk ke Setup lalu atur Sambungan Aplikasi."
       else -> try {
        val response = ControlCenterApi.login(connectionUrl, enteredUser, enteredPass)
