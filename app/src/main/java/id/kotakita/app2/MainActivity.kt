@@ -319,6 +319,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Spacer(Modifier.height(17.dp))
   Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .2.sp)
   Text(sub, color = MUTED, fontSize = 12.sp)
+ }
 }
 
 @Composable fun Section(title: String, sub: String) {
