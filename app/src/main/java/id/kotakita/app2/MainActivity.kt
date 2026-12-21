@@ -143,16 +143,18 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
-       "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
+       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
-       "UserManagement" -> UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
-       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }, setupPin = if (role == "Setup") SETUP_PIN else "", onSetupToken = { setupToken = it }) { code, message ->
+       "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
+       "DemoTest" -> DemoTestScreen { page = "Profil" }
+       "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
+       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }, setupPin = if (role == "Setup") SETUP_PIN else "", onSetupToken = { setupToken = it }, demoMode = role == "Demo") { code, message ->
         val entry = "${java.time.LocalDateTime.now()} • ERROR • $code • $message"
         localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
         prefs.edit().putString("diagnostic_logs", localDiagnostics).apply()
@@ -169,7 +171,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (role != "Setup" && page !in listOf("Home", "Log", "Profil")) Nav(page) { page = it }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(page) { page = it }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
@@ -679,7 +681,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit, setupPin: String = "", onSetupToken: (String) -> Unit = {}, onDiagnostic: (String, String) -> Unit) {
+@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit, setupPin: String = "", onSetupToken: (String) -> Unit = {}, demoMode: Boolean = false, onDiagnostic: (String, String) -> Unit) {
  var draft by remember(url) { mutableStateOf(url) }
  var testing by remember { mutableStateOf(false) }
  var status by remember { mutableStateOf("") }
@@ -695,13 +697,19 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     scope.launch {
      testing = true; status = ""; good = false
      try {
-      if (setupPin.isNotBlank()) {
+      if (demoMode) {
+       require(draft.trim().startsWith("https://") || draft.trim().startsWith("http://10.") || draft.trim().startsWith("http://192.168.") || draft.trim().startsWith("http://localhost")) { "Alamat API harus menggunakan HTTPS untuk server publik." }
+       good = true
+       status = "SIMULASI BERHASIL • Format alamat API valid. Backend tidak dihubungi dalam akun Demo."
+      } else {
+       if (setupPin.isNotBlank()) {
         val session = ControlCenterApi.setupSession(draft, setupPin)
         onSetupToken(session.getString("token"))
        }
        val result = ControlCenterApi.health(draft)
-      good = true
-      status = "Terhubung • " + result.optString("service") + if (result.optBoolean("setup_required")) " • Menunggu Owner pertama" else " • Backend siap"
+       good = true
+       status = "Terhubung • " + result.optString("service") + if (result.optBoolean("setup_required")) " • Menunggu Owner pertama" else " • Backend siap"
+      }
      } catch (e: Exception) {
       status = e.message ?: "Koneksi gagal."
       val detail = status
@@ -727,6 +735,41 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Button(enabled = draft.trim().isNotBlank(), onClick = { onUrlChange(draft.trim().trimEnd('/')); back() }, modifier = Modifier.fillMaxWidth()) { Text("Simpan Koneksi") }
    TextButton2("Kembali") { back() }
   }
+ }
+}
+
+
+@Composable fun DemoTestScreen(back: () -> Unit) {
+ Column(Modifier.fillMaxSize().background(BG)) {
+  Header("Tes Sistem", "Mode Demo • seluruh pengujian bersifat simulasi")
+  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+   listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM").forEach { name ->
+    Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+     Icon(Icons.Default.Science, null, tint = CYAN); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.SemiBold); Text("Offline • Simulasi", color = MUTED, fontSize = 10.sp) }; Pill("DEMO", true)
+    }
+   }
+   var result by remember { mutableStateOf("") }
+   Button(onClick = { result = "Tes simulasi selesai. Tidak ada bot yang dihubungkan dan tidak ada perintah yang dikirim." }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Jalankan Semua Tes") }
+   if (result.isNotBlank()) Text(result, color = GREEN, fontSize = 11.sp)
+   Text("Mode Demo tidak mengirim perintah ke Discord, tidak mengubah konfigurasi server, dan tidak membuat akun sungguhan.", color = MUTED, fontSize = 11.sp)
+  }
+  TextButton2("Kembali") { back() }
+ }
+}
+
+@Composable fun DemoCreateAccountScreen(back: () -> Unit) {
+ var username by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }; var roleChoice by remember { mutableStateOf("Pengurus") }; var expanded by remember { mutableStateOf(false) }; var result by remember { mutableStateOf("") }
+ Column(Modifier.fillMaxSize().background(BG)) {
+  Header("Buat Akun", "Mode Demo • akun contoh tidak disimpan")
+  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   OutlinedTextField(username, { username = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
+   OutlinedTextField(password, { password = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password contoh") }, visualTransformation = PasswordVisualTransformation())
+   Box { OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Role: $roleChoice") }; DropdownMenu(expanded, { expanded = false }) { listOf("Owner", "Pengurus", "Developer").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { roleChoice = it; expanded = false }) } } }
+   Button(enabled = username.isNotBlank() && password.length >= 8, onClick = { result = "SIMULASI BERHASIL • Akun '$username' dengan role $roleChoice hanya dibuat sebagai contoh. Tidak dikirim ke server."; username = ""; password = "" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Buat Akun Demo") }
+   if (result.isNotBlank()) Text(result, color = GREEN, fontSize = 11.sp)
+   Text("Akun yang dibuat di sini hanya untuk mencoba alur aplikasi. Pembuatan akun sungguhan tetap dilakukan oleh backend saat menggunakan akun Owner.", color = MUTED, fontSize = 11.sp)
+  }
+  TextButton2("Kembali") { back() }
  }
 }
 
