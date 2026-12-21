@@ -64,13 +64,16 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
+ @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
+ @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
+ @JavascriptInterface fun logout() { webView.post { logoutAction() } }
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", navigate: (String) -> Unit, selectBot: (Int) -> Unit) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -81,7 +84,7 @@ fun DashboardWebView(startPage: String = "home", navigate: (String) -> Unit, sel
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
    webViewClient = WebViewClient()
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { })
@@ -118,6 +121,7 @@ fun App() {
        "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "home" -> "Home"; "profile" -> "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
@@ -129,7 +133,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (page !in listOf("Home", "Log")) Nav(page) { page = it }
+    if (page !in listOf("Home", "Log", "Profil")) Nav(page) { page = it }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
