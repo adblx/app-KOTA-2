@@ -743,6 +743,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 
 
 @Composable fun AccountSettingsScreen(username: String, demoMode: Boolean, onBack: () -> Unit) {
+ val context = LocalContext.current
  var displayName by remember { mutableStateOf(username) }
  var newPassword by remember { mutableStateOf("") }
  var confirmPassword by remember { mutableStateOf("") }
@@ -753,7 +754,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   if (uri != null) { selectedPhoto = uri; message = "" }
  }
  val photoBitmap = remember(selectedPhoto) {
-  selectedPhoto?.let { uri -> runCatching { androidx.compose.ui.platform.LocalContext.current.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+  selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
  }
  Column(Modifier.fillMaxSize().background(BG)) {
   Header("Pengaturan Akun", "Ubah informasi dan keamanan akun")
