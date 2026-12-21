@@ -109,12 +109,12 @@ h+=`<div class="a" style="${at(49,y+22,55,55)}border-radius:50%;background:${c};
 +T(162,y+19,l[1],25.500,{w:500})+T(162,y+54,l[2],23,{col:'#b4b7e0'})+T(560,y+31,l[3],21,{col:'#c3c6ee',s:'width:154px;text-align:right'})+(i?`<div class="a" style="${at(45,y,678,1.500)}background:#262a52"></div>`:'')});
 return h}},
 
-profile:{w:766,h:916,nav:'profile',html(){let h=I('back',33,76,46,'#cfd1ff',act('back'),2.800)+T(137,79,'Profil',31,{w:500})+I('gear',679,77,44,'#c3c6ff',go('set'))
-+IMG('avatar.png',297,92,172,172)+IMG('cambadge.png',433,216,46,46)+Tc(383,277,window.KotaNative?window.KotaNative.profileUser():'Pengguna',34,{w:700})+Tc(383,324,'@'+(window.KotaNative?window.KotaNative.profileUser():'pengguna')+' | '+(window.KotaNative?window.KotaNative.profileRole():'Pengguna'),22,{col:'#b4b7e0'})
-+C(27,372,711,164,'border-radius:28px');
-[['idc','ID Pengguna','Belum tersedia',405],['role','Role','',455],['date','Bergabung Sejak','Belum tersedia',504]].forEach(r=>{h+=I(r[0],70,r[3]-16,32,'#a9adea')+T(122,r[3]-14,r[1],22,{col:r[0]=='role'?'#fff':'#b4b7e0'})+T(395,r[3]-14,r[2],22,{s:'width:300px;text-align:right'})});
-h+=I('crown',605,443,23,'#ffb82e')+T(633,441,window.KotaNative?window.KotaNative.profileRole():'Pengguna',22,{col:'#ffb82e',w:500})+C(27,558,711,234,'border-radius:28px');
-[['users','Pengaturan Akun','acc',590],['bell','Notifikasi','notif',647],['info','Tentang Aplikasi','about',705],['logout','Keluar','logout',763]].forEach((r,i)=>{h+=`<div class="a tap" ${act(r[2])} style="${at(28,r[3]-28,709,57)}${i?'border-top:1.500px solid #262a52':''}"></div><div style="pointer-events:none">`+I(r[0],56,r[3]-17,34,r[0]=='logout'?'#ff7b94':'#e2e4ff')+T(143,r[3]-14,r[1],22,{w:500})+I('right',686,r[3]-15,30,'#aeb2f0','',2.600)+`</div>`});
+profile:{w:766,h:916,nav:'profile',html(){let h=I('back',33,76,46,'#cfd1ff',act('back'),2.800)+T(137,79,'Profil',31,{w:500})
++Tc(383,175,window.KotaNative?window.KotaNative.profileUser():'Pengguna',35,{w:700})+Tc(383,222,'@'+(window.KotaNative?window.KotaNative.profileUser():'pengguna')+' | '+(window.KotaNative?window.KotaNative.profileRole():'Pengguna'),25,{col:'#b4b7e0'})
++C(27,274,711,206,'border-radius:28px');
+[['idc','ID Pengguna','Belum tersedia',316],['role','Role','',382],['date','Bergabung Sejak','Belum tersedia',448]].forEach(r=>{h+=I(r[0],70,r[3]-17,36,'#a9adea')+T(122,r[3]-17,r[1],27,{col:r[0]=='role'?'#fff':'#b4b7e0'})+T(395,r[3]-17,r[2],27,{s:'width:300px;text-align:right'})});
+h+=I('crown',605,369,26,'#ffb82e')+T(633,367,window.KotaNative?window.KotaNative.profileRole():'Pengguna',27,{col:'#ffb82e',w:500})+C(27,500,711,292,'border-radius:28px');
+[['users','Pengaturan Akun','acc',540],['bell','Notifikasi','notif',610],['info','Tentang Aplikasi','about',680],['logout','Keluar','logout',750]].forEach((r,i)=>{h+=`<div class="a tap" ${act(r[2])} style="${at(28,r[3]-32,709,65)}${i?'border-top:1.500px solid #262a52':''}"></div><div style="pointer-events:none">`+I(r[0],56,r[3]-17,39,r[0]=='logout'?'#ff7b94':'#e2e4ff')+T(143,r[3]-14,r[1],27,{w:500})+I('right',686,r[3]-15,34,'#aeb2f0','',2.600)+`</div>`});
 return h}},
 
 radio:{w:764,h:916,nav:'profile',html(){let h=I('back',36,75,46,'#cfd1ff',act('back'),2.800)+T(144,68,'Kontrol Radio',33,{w:700})+I('eq',676,77,46,'#8c5cff',act('detail'))
@@ -168,8 +168,8 @@ pick(){$('file').click()},
 save(){const m=msg();m.text=$('txt').value;store.set(key(),m);toast('Tersimpan di HP ini (belum terkirim ke bot)')},
 f(v){filter=v;render()},filterinfo(){toast('Pilih filter: Semua, Bot, Sistem, atau Error')},
 play(){playing=!playing;paintPlay()},
-acc(){toast('Pengaturan akun belum tersedia di versi contoh')},
-about(){sheet('Tentang Aplikasi',['KOTA KITA Control Center v1.0.0\nVersi tampilan: data masih contoh, belum tersambung ke bot.'])},
+acc(){sheet('Pengaturan Akun',['Ubah Nama','Ubah Password','Ubah Foto Profil'],i=>{if(i===0)toast('Ubah Nama');else if(i===1)toast('Ubah Password');else toast('Ubah Foto Profil')})},
+about(){sheet('Tentang Aplikasi',['Versi: 1.0.1','Tanggal update APK: 22 Desember 2026'])},
 logout(){hist=[];show('login')}};
 document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const g=e.target.closest('[data-go]'),a=e.target.closest('[data-act]');if(g){if(['home','log','profile'].includes(cur)&&['log','set','profile','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');if(cur==='profile'&&n==='logout'&&window.KotaNative){window.KotaNative.logout();return}A[n](v)}});
 document.addEventListener('input',e=>{if(e.target.id=='vol'){vol=+e.target.value;store.set('vol',vol);paintVol()}});
