@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,6 +158,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var createSetup by remember { mutableStateOf(false) }
  var setupPin by remember { mutableStateOf("") }
  var confirmPin by remember { mutableStateOf("") }
+ var pinMessage by remember { mutableStateOf("") }
  val formOffset = remember { Animatable(72f) }
  LaunchedEffect(Unit) { formOffset.animateTo(0f, tween(850)) }
  val cityBackground = remember {
@@ -183,7 +186,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    )
   )
   Column(
-   Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 22.dp),
+   Modifier
+    .fillMaxSize()
+    .imePadding()
+    .verticalScroll(rememberScrollState())
+    .padding(horizontal = 26.dp, vertical = 22.dp),
    horizontalAlignment = Alignment.CenterHorizontally,
    verticalArrangement = Arrangement.Center
   ) {
@@ -273,16 +280,42 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Spacer(Modifier.height(13.dp))
    }
    TextButton2(if (createSetup) "Kembali ke Login" else if (setupExists) "Akun Setup sudah dibuat" else "Buat Akun Setup") {
-    createSetup = !createSetup; setupPin = ""; confirmPin = ""; message = ""
+    createSetup = !createSetup; setupPin = ""; confirmPin = ""; message = ""; pinMessage = ""
    }
    if (createSetup && !setupExists) {
-    OutlinedTextField(setupPin, { setupPin = it }, label = { Text("Buat PIN Setup") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-    OutlinedTextField(confirmPin, { confirmPin = it }, label = { Text("Ulangi PIN") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-    Button(onClick = {
-     if (setupPin.length < 4) message = "PIN minimal 4 karakter."
-     else if (setupPin != confirmPin) message = "PIN tidak sama."
-     else onCreateSetup(setupPin)
-    }) { Text("Simpan & Masuk Setup") }
+    Column(
+     Modifier.fillMaxWidth(),
+     horizontalAlignment = Alignment.CenterHorizontally,
+     verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+     OutlinedTextField(
+      value = setupPin,
+      onValueChange = { setupPin = it; pinMessage = "" },
+      modifier = Modifier.fillMaxWidth(),
+      label = { Text("Buat PIN Setup") },
+      visualTransformation = PasswordVisualTransformation(),
+      singleLine = true
+     )
+     OutlinedTextField(
+      value = confirmPin,
+      onValueChange = { confirmPin = it; pinMessage = "" },
+      modifier = Modifier.fillMaxWidth(),
+      label = { Text("Ulangi PIN") },
+      visualTransformation = PasswordVisualTransformation(),
+      singleLine = true
+     )
+     if (pinMessage.isNotBlank()) {
+      Text(pinMessage, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+     }
+     Button(
+      onClick = {
+       if (setupPin.length < 4) pinMessage = "PIN minimal 4 karakter."
+       else if (setupPin != confirmPin) pinMessage = "PIN tidak sama."
+       else onCreateSetup(setupPin)
+      },
+      modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+     ) { Text("Simpan & Masuk Setup") }
+    }
    }
   }
   Text(
