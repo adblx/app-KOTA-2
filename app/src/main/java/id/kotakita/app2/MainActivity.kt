@@ -100,6 +100,7 @@ fun App() {
  var picker by remember { mutableStateOf("") }
  var role by remember { mutableStateOf("") }
  var connectionUrl by remember { mutableStateOf("") }
+ var apiToken by remember { mutableStateOf("") }
  val context = LocalContext.current
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
@@ -111,12 +112,19 @@ fun App() {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it },
     onLogin = { enteredUser, enteredPass ->
      when {
-      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; pass = ""; page = "Home"; true }
-      enteredUser == "setup" && enteredPass == SETUP_PIN -> { role = "Setup"; user = "setup"; pass = ""; page = "Setup"; true }
-      else -> {
-       val account = LocalAccounts.authenticate(context, enteredUser, enteredPass)
-       if (account != null) { role = account.role; user = account.username; pass = ""; page = "Home"; true } else false
-      }
+      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; apiToken = ""; pass = ""; page = "Home"; null }
+      enteredUser == "setup" && enteredPass == SETUP_PIN -> { role = "Setup"; user = "setup"; apiToken = ""; pass = ""; page = "Setup"; null }
+      connectionUrl.isBlank() -> "Backend belum diatur. Masuk ke Setup lalu atur Sambungan Aplikasi."
+      else -> try {
+       val response = ControlCenterApi.login(connectionUrl, enteredUser, enteredPass)
+       val account = response.getJSONObject("account")
+       apiToken = response.getString("token")
+       role = account.getString("role")
+       user = account.getString("username")
+       pass = ""
+       page = "Home"
+       null
+      } catch (e: Exception) { e.message ?: "Tidak dapat terhubung ke backend." }
      }
     })
    else Column(Modifier.fillMaxSize()) {
@@ -126,11 +134,11 @@ fun App() {
        "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
-       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, logout = { page = "Login"; role = ""; user = ""; pass = "" })
-       "UserManagement" -> UserManagementScreen(context) { page = if (role == "Setup") "Setup" else "Profil" }
+       "UserManagement" -> UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" })
        else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
       }
@@ -190,7 +198,7 @@ fun BrandLogo(modifier: Modifier = Modifier) {
 @Composable fun TextButton2(label: String, click: () -> Unit) { TextButton(onClick = click) { Text(label) } }
 
 @Composable
-fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, onLogin: (String, String) -> Boolean) {
+fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, onLogin: suspend (String, String) -> String?) {
  val context = LocalContext.current
  var isLoading by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
@@ -265,7 +273,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     Box(Modifier.fillMaxWidth().height(51.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8)))).clickable(enabled = !isLoading) {
      val enteredUser = if (setupMode) "setup" else user.trim()
      if ((!setupMode && (user.isBlank() || pass.isBlank())) || (setupMode && pass.isBlank())) { message = if (setupMode) "PIN wajib diisi." else "Username dan password wajib diisi." }
-     else { scope.launch { isLoading = true; message = ""; delay(550); val success = onLogin(enteredUser, pass); if (!success) message = if (setupMode) "PIN akses salah." else "Username atau password salah."; isLoading = false } }
+     else { scope.launch { isLoading = true; message = ""; delay(550); val failure = onLogin(enteredUser, pass); if (failure != null) message = failure; isLoading = false } }
     }, contentAlignment = Alignment.Center) {
      if (isLoading) CircularProgressIndicator(Modifier.size(23.dp), color = Color.White, strokeWidth = 2.5.dp)
      else Row(verticalAlignment = Alignment.CenterVertically) { Text(if (setupMode) "BUKA SETUP" else "MASUK", fontWeight = FontWeight.Bold, color = Color.White); Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowForward, null, tint = Color.White) }
