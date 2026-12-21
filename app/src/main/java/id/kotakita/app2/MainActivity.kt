@@ -660,13 +660,32 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 
 @Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit) {
  var draft by remember(url) { mutableStateOf(url) }
+ var testing by remember { mutableStateOf(false) }
+ var status by remember { mutableStateOf("") }
+ var good by remember { mutableStateOf(false) }
+ val scope = rememberCoroutineScope()
  Column(Modifier.fillMaxSize()) {
   Header("Pengaturan", "Koneksi aplikasi")
   Column(Modifier.padding(17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
    Text("Alamat Backend / API", fontWeight = FontWeight.SemiBold)
-   OutlinedTextField(draft, { draft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("https://api.domain.com") })
-   Text("Pengaturan ini disimpan di perangkat. Koneksi belum aktif sampai backend tersedia.", color = MUTED, fontSize = 11.sp)
-   Button(onClick = { onUrlChange(draft.trim()); back() }, modifier = Modifier.fillMaxWidth()) { Text("Simpan Koneksi") }
+   OutlinedTextField(draft, { draft = it; status = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("https://alamat-server-wispbyte") })
+   Text("APK hanya menyimpan alamat API. Database, akun, dan token bot tetap berada di server.", color = MUTED, fontSize = 11.sp)
+   OutlinedButton(enabled = !testing && draft.isNotBlank(), onClick = {
+    scope.launch {
+     testing = true; status = ""; good = false
+     try {
+      val result = ControlCenterApi.health(draft)
+      good = true
+      status = "Terhubung • " + result.optString("service") + if (result.optBoolean("setup_required")) " • Menunggu Owner pertama" else " • Backend siap"
+     } catch (e: Exception) { status = e.message ?: "Koneksi gagal." }
+     finally { testing = false }
+    }
+   }, modifier = Modifier.fillMaxWidth()) {
+    if (testing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.CloudSync, null)
+    Spacer(Modifier.width(8.dp)); Text("Tes Koneksi")
+   }
+   if (status.isNotBlank()) Text(status, color = if (good) GREEN else Color(0xFFFF9A9A), fontSize = 11.sp)
+   Button(enabled = draft.trim().isNotBlank(), onClick = { onUrlChange(draft.trim().trimEnd('/')); back() }, modifier = Modifier.fillMaxWidth()) { Text("Simpan Koneksi") }
    TextButton2("Kembali") { back() }
   }
  }
