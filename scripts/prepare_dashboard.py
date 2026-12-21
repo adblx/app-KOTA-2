@@ -1,9 +1,23 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import base64
 import re
+import shutil
 
-path = Path("app/src/main/assets/dashboard/app.js")
-source = path.read_text(encoding="utf-8")
+source_dir = Path("dashboard_source")
+target_dir = Path("app/src/main/assets/dashboard")
+target_dir.mkdir(parents=True, exist_ok=True)
+
+# Vendor the exact HTML/CSS/JS and original image/font assets from APK 2.
+for item in source_dir.iterdir():
+    if item.is_file():
+        shutil.copy2(item, target_dir / item.name)
+for encoded in (source_dir / "base64").glob("*.b64"):
+    output_name = encoded.name[:-4]
+    (target_dir / output_name).write_bytes(base64.b64decode(encoded.read_text(encoding="ascii")))
+
+js_path = target_dir / "app.js"
+source = js_path.read_text(encoding="utf-8")
 tick = chr(96)
 
 # Remove original hamburger and divider, then align the original brand header left.
@@ -34,5 +48,5 @@ if source.count(old_bot) != 1:
     raise SystemExit("Could not uniquely locate APK 2 bot-card action")
 source = source.replace(old_bot, new_bot)
 
-path.write_text(source, encoding="utf-8")
-print("Prepared original APK 2 dashboard: hamburger and Akses Cepat removed; native navigation bridged.")
+js_path.write_text(source, encoding="utf-8")
+print("Prepared original APK 2 dashboard and exact assets; removed hamburger and Akses Cepat.")
