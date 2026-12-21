@@ -262,10 +262,10 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Column(Modifier.weight(1f)) {
     Text("KOTA KITA", color = Color.White, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
     Text("Control Center", color = Color(0xFFB7AFCB), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = .5.sp)
-    Canvas(Modifier.width(44.dp).height(10.dp).padding(top = 1.dp)) {
-     val accent = Path().apply { moveTo(1f, 8f); cubicTo(13f, -1f, 27f, 1f, 42f, 4f) }
-     drawPath(accent, PURPLE.copy(alpha = .35f), style = Stroke(width = 6f, cap = StrokeCap.Round))
-     drawPath(accent, Brush.horizontalGradient(listOf(Color(0xFFB18CFF), PURPLE, Color(0xFF5B42D6))), style = Stroke(width = 2.2f, cap = StrokeCap.Round))
+    Canvas(Modifier.width(66.dp).height(14.dp).padding(top = 1.dp)) {
+     val accent = Path().apply { moveTo(1f, 11f); cubicTo(17f, -3f, 39f, 0f, 64f, 5f) }
+     drawPath(accent, Color(0xFF9A65FF).copy(alpha = .72f), style = Stroke(width = 9f, cap = StrokeCap.Round))
+     drawPath(accent, Brush.horizontalGradient(listOf(Color(0xFFE0C8FF), Color(0xFFAC75FF), Color(0xFF6540E8))), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
     }
    }
    if (onNotifications != null) {
@@ -274,7 +274,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     }
    }
   }
-  Spacer(Modifier.height(13.dp))
+  Spacer(Modifier.height(6.dp))
   Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
   Text(sub, color = MUTED, fontSize = 12.sp)
  }
@@ -327,7 +327,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   item {
    Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.background(GREEN.copy(alpha = .13f), CircleShape).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-     Box(Modifier.size(7.dp).shadow(7.dp, CircleShape, ambientColor = GREEN, spotColor = GREEN).background(GREEN, CircleShape))
+     Canvas(Modifier.size(10.dp)) {
+      drawCircle(color = GREEN.copy(alpha = .22f), radius = 5.dp.toPx())
+      drawCircle(color = GREEN.copy(alpha = .48f), radius = 3.5.dp.toPx())
+      drawCircle(color = GREEN, radius = 2.3.dp.toPx())
+     }
      Spacer(Modifier.width(8.dp))
      Text("SYSTEM ACTIVE", color = GREEN, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
     }
@@ -633,7 +637,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 @Composable private fun RowScope.NavItem(name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
  Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-  Box(Modifier.size(34.dp).then(if (active) Modifier.shadow(13.dp, CircleShape, ambientColor = CYAN, spotColor = CYAN).background(Brush.radialGradient(listOf(CYAN.copy(alpha = .30f), CYAN.copy(alpha = .08f), Color.Transparent)), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+  Box(Modifier.size(34.dp).then(if (active) Modifier.shadow(13.dp, CircleShape, ambientColor = CYAN, spotColor = CYAN).clip(CircleShape).background(Brush.radialGradient(listOf(CYAN.copy(alpha = .42f), CYAN.copy(alpha = .16f), Color.Transparent)), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
    Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
   }
   Spacer(Modifier.height(3.dp))
