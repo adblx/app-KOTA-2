@@ -14,7 +14,12 @@ for item in source_dir.iterdir():
         shutil.copy2(item, target_dir / item.name)
 for encoded in (source_dir / "base64").glob("*.b64"):
     output_name = encoded.name[:-4]
-    (target_dir / output_name).write_bytes(base64.b64decode(encoded.read_text(encoding="ascii")))
+    payload = encoded.read_bytes()
+    if payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        decoded = payload
+    else:
+        decoded = base64.b64decode(payload.decode("ascii"))
+    (target_dir / output_name).write_bytes(decoded)
 
 js_path = target_dir / "app.js"
 source = js_path.read_text(encoding="utf-8")
