@@ -32,13 +32,14 @@ private val SETUP_MUTED = Color(0xFF94A2BA)
 private val SETUP_ACCENT = Color(0xFF42DDF4)
 
 @Composable
-fun SetupHome(openConnection: () -> Unit, openAccounts: () -> Unit, logout: () -> Unit) {
+fun SetupHome(openConnection: () -> Unit, openAccounts: () -> Unit, openDiagnostics: () -> Unit, logout: () -> Unit) {
     Column(Modifier.fillMaxSize().background(SETUP_BG)) {
         Header("Konfigurasi Awal", "Siapkan koneksi dan akun KOTA KITA")
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SetupAction("Sambungan Aplikasi", "Atur dan uji alamat backend / API", Icons.Default.SettingsEthernet, openConnection)
             SetupAction("Pembuatan Akun Owner", "Buat Owner pertama melalui backend server", Icons.Default.PersonAdd, openAccounts)
-            Text("Mode Setup hanya memiliki akses ke konfigurasi awal.", color = SETUP_MUTED, fontSize = 11.sp)
+            SetupAction("Log Diagnostik", "Lihat error koneksi dan konfigurasi awal", Icons.Default.ReceiptLong, openDiagnostics)
+            Text("Mode Setup hanya memiliki akses ke konfigurasi awal dan diagnostik Setup.", color = SETUP_MUTED, fontSize = 11.sp)
             OutlinedButton(onClick = logout, modifier = Modifier.fillMaxWidth()) { Text("Keluar dari Setup") }
         }
     }
