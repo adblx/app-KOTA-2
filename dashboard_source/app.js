@@ -162,7 +162,7 @@ save(){const m=msg();m.text=$('txt').value;store.set(key(),m);toast('Tersimpan d
 f(v){filter=v;render()},filterinfo(){toast('Pilih filter: Semua, Bot, Sistem, atau Error')},
 play(){playing=!playing;paintPlay()},
 manageusers(){if(window.KotaNative){window.KotaNative.navigate('users');return}toast('Manajemen Pengguna')},
-acc(){sheet('Informasi Akun',['Username: '+(window.KotaNative?window.KotaNative.profileUser():'Pengguna'),'Role: '+(window.KotaNative?window.KotaNative.profileRole():'Pengguna'),'Pengaturan akun hanya menampilkan informasi.'])},
+acc(){if(window.KotaNative){window.KotaNative.navigate('account');return}sheet('Pengaturan Akun',['Form pengaturan akun'])},
 about(){sheet('Tentang Aplikasi',['Versi: 1.0.1','Tanggal update APK: 22 Desember 2026'])},
 logout(){hist=[];show('login')}};
 document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const g=e.target.closest('[data-go]'),a=e.target.closest('[data-act]');if(g){if(['home','log','profile','set'].includes(cur)&&['log','set','profile','users','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');if(cur==='profile'&&n==='logout'&&window.KotaNative){window.KotaNative.logout();return}if(cur==='profile'&&['api','test','create'].includes(n)&&window.KotaNative){window.KotaNative.navigate(n);return}A[n](v)}});
