@@ -673,7 +673,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit, onDiagnostic: (String, String) -> Unit) {
+@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit, setupPin: String = "", onSetupToken: (String) -> Unit = {}, onDiagnostic: (String, String) -> Unit) {
  var draft by remember(url) { mutableStateOf(url) }
  var testing by remember { mutableStateOf(false) }
  var status by remember { mutableStateOf("") }
@@ -689,7 +689,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     scope.launch {
      testing = true; status = ""; good = false
      try {
-      val result = ControlCenterApi.health(draft)
+      if (setupPin.isNotBlank()) {
+        val session = ControlCenterApi.setupSession(draft, setupPin)
+        onSetupToken(session.getString("token"))
+       }
+       val result = ControlCenterApi.health(draft)
       good = true
       status = "Terhubung • " + result.optString("service") + if (result.optBoolean("setup_required")) " • Menunggu Owner pertama" else " • Backend siap"
      } catch (e: Exception) {
