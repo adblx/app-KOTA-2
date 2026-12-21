@@ -1,7 +1,7 @@
 name: Android UI Build
 on:
   push:
-    branches: ["ui/native-prototype", "main"]
+    branches: ["ui/native-prototype", "ui/reference-apk-style", "main"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
