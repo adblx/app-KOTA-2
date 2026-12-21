@@ -33,13 +33,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val BG = Color(0xFF090D18)
-private val CARD = Color(0xFF151F32)
-private val CARD2 = Color(0xFF202D45)
-private val CYAN = Color(0xFF42DDF4)
-private val PURPLE = Color(0xFF8C78FF)
-private val MUTED = Color(0xFF94A2BA)
-private val GREEN = Color(0xFF45D9A0)
+private val BG = Color(0xFF080A1D)
+private val CARD = Color(0xFF191C3D)
+private val CARD2 = Color(0xFF12142E)
+private val CYAN = Color(0xFFB9BCF5)
+private val PURPLE = Color(0xFF8B3DFF)
+private val MUTED = Color(0xFFB4B7E0)
+private val GREEN = Color(0xFF14EF7C)
 private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
 private val LocalReadOnly = compositionLocalOf { false }
 
@@ -298,82 +298,130 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 @Composable fun Header(title: String, sub: String, onNotifications: (() -> Unit)? = null) {
  Column(
   Modifier.fillMaxWidth()
-   .background(Brush.horizontalGradient(listOf(Color(0xFF111018), Color(0xFF17131F), Color(0xFF101018))))
-   .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 17.dp)
+   .background(Brush.horizontalGradient(listOf(Color(0xFF141735), Color(0xFF11132C), Color(0xFF0D0F26))))
+   .padding(start = 20.dp, end = 20.dp, top = 19.dp, bottom = 17.dp)
  ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
+   BrandLogo(Modifier.size(38.dp))
+   Spacer(Modifier.width(10.dp))
    Column(Modifier.weight(1f)) {
-    Text("KOTA KITA", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-    Text("Control Center", color = Color(0xFFB7AFCB), fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = .5.sp)
+    Text("KOTA KITA", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+    Text("Control Center", color = Color(0xFFB4B7E0), fontSize = 10.sp, fontWeight = FontWeight.Medium)
    }
    if (onNotifications != null) {
     IconButton(onClick = onNotifications) {
-     Icon(Icons.Default.NotificationsNone, contentDescription = "Notifikasi", tint = Color.White, modifier = Modifier.size(23.dp))
+     Icon(Icons.Default.NotificationsNone, contentDescription = "Notifikasi", tint = Color(0xFFD8D9FA), modifier = Modifier.size(24.dp))
     }
    }
   }
-  Spacer(Modifier.height(13.dp))
-  Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+  Spacer(Modifier.height(17.dp))
+  Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .2.sp)
   Text(sub, color = MUTED, fontSize = 12.sp)
- }
 }
+
 @Composable fun Section(title: String, sub: String) {
- Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 21.dp, bottom = 10.dp)) {
-  Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold); Text(sub, color = MUTED, fontSize = 11.sp)
+ Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 11.dp)) {
+  Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+  Text(sub, color = MUTED, fontSize = 11.sp)
  }
 }
+
 @Composable fun RowScope.Metric(value: String, label: String, icon: ImageVector, tint: Color = CYAN) {
- Column(Modifier.weight(1f).background(BG.copy(alpha = .55f), RoundedCornerShape(14.dp)).padding(10.dp)) {
-  Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)); Spacer(Modifier.height(7.dp))
-  Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(label, color = MUTED, fontSize = 9.sp)
+ Column(
+  Modifier.weight(1f).clip(RoundedCornerShape(19.dp))
+   .background(Brush.linearGradient(listOf(Color(0xFF1B2150), Color(0xFF14162F))))
+   .border(1.dp, Color(0xFF292D60), RoundedCornerShape(19.dp)).padding(12.dp)
+ ) {
+  Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+  Spacer(Modifier.height(8.dp))
+  Text(value, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+  Text(label, color = tint, fontSize = 10.sp)
  }
 }
+
 @Composable fun Pill(label: String, good: Boolean) {
  val tint = if (good) GREEN else Color(0xFFFFB45C)
  Text(label, color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold,
   modifier = Modifier.background(tint.copy(alpha = .13f), CircleShape).padding(horizontal = 9.dp, vertical = 6.dp))
 }
-@Composable fun BotRow(name: String, online: Boolean, selected: Boolean = false) {
- Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-  Box(Modifier.size(38.dp).background(CARD2, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, null, tint = if (online) CYAN else MUTED) }
-  Spacer(Modifier.width(11.dp))
-  Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(if (selected) "Bot dipilih" else "Discord service", color = MUTED, fontSize = 10.sp) }
-  Pill(if (online) "ONLINE" else "OFFLINE", online)
+@Composable fun BotRow(name: String, online: Boolean, selected: Boolean = false, click: () -> Unit = {}) {
+ Row(
+  Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+   .background(Brush.linearGradient(listOf(Color(0xFF191C3D), Color(0xFF12142E))))
+   .border(1.dp, Color(0xFF262A55), RoundedCornerShape(19.dp))
+   .clickable(onClick = click).padding(horizontal = 13.dp, vertical = 11.dp),
+  verticalAlignment = Alignment.CenterVertically
+ ) {
+  Box(Modifier.size(49.dp).clip(CircleShape).background(Color(0xFF24285C)), contentAlignment = Alignment.Center) {
+   Text(name.take(1), color = Color(0xFFD6D8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+  }
+  Spacer(Modifier.width(12.dp))
+  Column(Modifier.weight(1f)) {
+   Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+   Text(if (selected) "Bot dipilih" else "Layanan Discord", color = MUTED, fontSize = 10.sp)
+  }
+  Text(if (online) "Online" else "Offline", color = if (online) GREEN else Color(0xFFFF5A6E),
+   fontSize = 10.sp, fontWeight = FontWeight.Bold,
+   modifier = Modifier.background((if (online) GREEN else Color(0xFFFF5A6E)).copy(alpha = .12f), CircleShape).padding(horizontal = 11.dp, vertical = 7.dp))
+  Spacer(Modifier.width(5.dp))
+  Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFBFC3FF))
  }
 }
+
 @Composable fun Home(selected: String, navigate: (String) -> Unit) {
- LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-  item { Header("Dashboard", "Pusat kendali seluruh bot KOTA KITA") { navigate("Notifikasi") } }
+ LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+  item { Header("Dashboard", "Pantau dan kelola semua bot KOTA KITA secara real-time.") { navigate("Notifikasi") } }
   item {
-   Card(Modifier.padding(horizontal = 17.dp).fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = CARD2), shape = RoundedCornerShape(22.dp)) {
-    Column(Modifier.padding(16.dp)) {
-     Row(verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("SYSTEM OVERVIEW", color = MUTED, fontSize = 10.sp, letterSpacing = 1.2.sp); Text("Semua sistem terpantau", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
-      Icon(Icons.Default.Hub, null, tint = CYAN, modifier = Modifier.size(27.dp))
+   Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+    .background(Brush.linearGradient(listOf(Color(0xFF25245F), Color(0xFF17183F), Color(0xFF11132E))))
+    .border(1.dp, Color(0xFF343878), RoundedCornerShape(24.dp)).padding(16.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+     Column(Modifier.weight(1f)) {
+      Text("OVERVIEW SISTEM", color = Color(0xFFB4B7E0), fontSize = 10.sp, letterSpacing = 1.3.sp)
+      Spacer(Modifier.height(4.dp))
+      Text("Semua sistem terpantau", fontSize = 16.sp, fontWeight = FontWeight.Bold)
      }
-     Spacer(Modifier.height(15.dp))
-     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Metric("5", "Total Bot", Icons.Default.SmartToy); Metric("4", "Online", Icons.Default.Wifi, GREEN); Metric("1", "Offline", Icons.Default.WifiOff, Color(0xFFFFB45C))
-     }
+     Icon(Icons.Default.Hub, null, tint = Color(0xFFA98BFF), modifier = Modifier.size(31.dp))
+    }
+    Spacer(Modifier.height(15.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+     Metric("5", "Bot Terdaftar", Icons.Default.SmartToy)
+     Metric("4", "Bot Online", Icons.Default.Wifi, GREEN)
+    }
+    Spacer(Modifier.height(9.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+     Metric("1", "Bot Offline", Icons.Default.WifiOff, Color(0xFFFF9DAF))
+     Metric("99.8%", "Uptime", Icons.Default.QueryStats, Color(0xFFD6D8FF))
     }
    }
   }
-  item { Section("Bot Monitor", "Pantau kondisi seluruh bot") }
-  item { Column(Modifier.padding(horizontal = 17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-   BotRow("Pak Camat", true, selected == "Pak Camat"); BotRow("Pak Polisi", true, selected == "Pak Polisi")
-   BotRow("AI Manager", false, selected == "AI Manager"); BotRow("AI Marketing", true, selected == "AI Marketing"); BotRow("Kota FM", true, selected == "Kota FM")
-  } }
+  item { Section("Daftar Bot", "Status layanan KOTA KITA") }
+  item {
+   Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    BotRow("Pak Camat", true, selected == "Pak Camat") { navigate("Pengaturan") }
+    BotRow("Pak Polisi", true, selected == "Pak Polisi") { navigate("Pengaturan") }
+    BotRow("AI Manager", false, selected == "AI Manager") { navigate("Pengaturan") }
+    BotRow("AI Marketing", true, selected == "AI Marketing") { navigate("Pengaturan") }
+    BotRow("Kota FM", true, selected == "Kota FM") { navigate("Radio") }
+   }
+  }
   item { Section("Akses Cepat", "Jalan pintas fitur utama") }
-  item { Column(Modifier.padding(horizontal = 17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Quick("Pengaturan Bot", Icons.Default.Tune, Modifier.weight(1f)) { navigate("Pengaturan") }; Quick("Monitoring", Icons.Default.MonitorHeart, Modifier.weight(1f)) { navigate("Log") } }
-  } }
-  item { Section("System Health", "Kondisi layanan pendukung") }
-  item { Row(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(15.dp)).padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-   Health("API"); Health("Backend"); Health("Database")
-  } }
+  item {
+   Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    Quick("Pengaturan Bot", Icons.Default.Tune, Modifier.weight(1f)) { navigate("Pengaturan") }
+    Quick("Log Aktivitas", Icons.Default.ReceiptLong, Modifier.weight(1f)) { navigate("Log") }
+   }
+  }
+  item {
+   Row(Modifier.padding(horizontal = 18.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    Quick("Kontrol Radio", Icons.Default.Radio, Modifier.weight(1f)) { navigate("Radio") }
+    Quick("Monitoring", Icons.Default.MonitorHeart, Modifier.weight(1f)) { navigate("Log") }
+   }
+  }
   item { Text("Data di layar ini masih ilustrasi / demo.", color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(20.dp)) }
  }
 }
+
 @Composable fun Quick(title: String, icon: ImageVector, modifier: Modifier, click: () -> Unit) {
  Row(modifier.background(CARD, RoundedCornerShape(14.dp)).clickable(enabled = !LocalReadOnly.current, onClick = click).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
   Icon(icon, null, tint = CYAN); Spacer(Modifier.width(8.dp)); Text(title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -558,65 +606,158 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 @Composable fun Logs() {
- LazyColumn { item { Header("Log Aktivitas", "Riwayat aktivitas seluruh bot") }; item {
-  Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-   Activity("Pak Camat berhasil online", "Hari ini • 09:42", Icons.Default.CheckCircle, GREEN)
-   Activity("Pesan welcome diperbarui", "Hari ini • 09:20", Icons.Default.Edit, CYAN)
-   Activity("Kota FM mulai streaming", "Hari ini • 08:55", Icons.Default.Radio, PURPLE)
-   Activity("AI Manager kehilangan koneksi", "Hari ini • 08:31", Icons.Default.Warning, Color(0xFFFFB45C))
-   Activity("Pak Polisi berhasil online", "Hari ini • 08:10", Icons.Default.CheckCircle, GREEN)
+ var filter by remember { mutableStateOf("Semua") }
+ val logs = listOf(
+  Triple("Pak Camat", "Berhasil membalas pesan", "09:40") to GREEN,
+  Triple("Kota FM", "Memulai stream: Top 40", "09:38") to Color(0xFF399BFF),
+  Triple("AI Marketing", "Update konfigurasi berhasil", "09:35") to Color(0xFFFFB45C),
+  Triple("Pak Polisi", "Terjadi error: API timeout", "09:32") to Color(0xFFFF5A6E),
+  Triple("AI Manager", "Bot kembali online", "09:28") to GREEN
+ )
+ LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+  item { Header("Log Aktivitas", "Riwayat aktivitas seluruh bot") }
+  item {
+   Row(Modifier.padding(horizontal = 17.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    listOf("Semua", "Bot", "Sistem", "Error").forEach { f ->
+     FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f, fontSize = 11.sp) },
+      colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF4A35F0), selectedLabelColor = Color.White))
+    }
+   }
   }
- } }
+  item {
+   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().clip(RoundedCornerShape(23.dp))
+    .background(Color(0xFF12142F)).border(1.dp, Color(0xFF262A55), RoundedCornerShape(23.dp)).padding(15.dp),
+    verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    logs.filter { filter == "Semua" || (filter == "Error" && it.first.first == "Pak Polisi") || (filter == "Bot" && it.first.first != "AI Marketing") || (filter == "Sistem" && it.first.first == "AI Marketing") }
+     .forEachIndexed { index, item ->
+      Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+       Box(Modifier.size(42.dp).clip(CircleShape).background(item.second.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+        Icon(if (item.second == GREEN) Icons.Default.Check else if (item.second == Color(0xFFFF5A6E)) Icons.Default.Close else Icons.Default.Info, null, tint = item.second)
+       }
+       Spacer(Modifier.width(11.dp))
+       Column(Modifier.weight(1f)) {
+        Text(item.first.first, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(item.first.second, fontSize = 10.sp, color = MUTED)
+       }
+       Text(item.first.third, fontSize = 10.sp, color = Color(0xFFC3C6EE))
+      }
+      if (index < logs.size - 1) HorizontalDivider(color = Color(0xFF262A55))
+     }
+   }
+  }
+ }
 }
 
 @Composable fun Notifications() {
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
   item { Header("Notifikasi", "Pemberitahuan dan aktivitas seluruh bot") }
   item {
-   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-    Activity("Pak Camat berhasil online", "Hari ini • 09:42", Icons.Default.CheckCircle, GREEN)
-    Activity("Pesan welcome diperbarui", "Hari ini • 09:20", Icons.Default.Edit, CYAN)
-    Activity("Kota FM mulai streaming", "Hari ini • 08:55", Icons.Default.Radio, PURPLE)
-    Activity("AI Manager kehilangan koneksi", "Hari ini • 08:31", Icons.Default.Warning, Color(0xFFFFB45C))
-    Activity("Pak Polisi berhasil online", "Hari ini • 08:10", Icons.Default.CheckCircle, GREEN)
+   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+    .background(Color(0xFF12142F)).border(1.dp, Color(0xFF262A55), RoundedCornerShape(22.dp)).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(19.dp)) {
+    Activity("Pak Polisi — Perlu perhatian", "Terjadi error: API timeout • 09:32", Icons.Default.ErrorOutline, Color(0xFFFF5A6E))
+    Activity("AI Manager kembali online", "Koneksi bot pulih • 09:28", Icons.Default.CheckCircle, GREEN)
+    Activity("Kota FM mulai streaming", "Prambors - Top 40 • 09:38", Icons.Default.Radio, PURPLE)
+    Activity("Konfigurasi AI Marketing diperbarui", "Update sistem berhasil • 09:35", Icons.Default.Info, CYAN)
+    Activity("Pak Camat aktif", "Berhasil membalas pesan • 09:40", Icons.Default.CheckCircle, GREEN)
    }
   }
  }
 }
+
 @Composable fun RadioPage() {
  Column(Modifier.fillMaxSize()) {
   Header("Kontrol Radio", "Kelola layanan streaming Kota FM")
-  Card(Modifier.padding(horizontal = 17.dp).fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(22.dp)) {
-   Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.size(86.dp).background(Brush.linearGradient(listOf(CYAN, PURPLE)), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Radio, null, tint = Color.White, modifier = Modifier.size(45.dp)) }
-    Spacer(Modifier.height(14.dp)); Text("KOTA FM", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-    Text("Now Playing • Demo Stream", color = MUTED, fontSize = 11.sp)
-    var volume by remember { mutableFloatStateOf(.5f) }
-    Spacer(Modifier.height(20.dp)); Text("Volume " + (volume * 100).toInt() + "%", color = CYAN)
-    Slider(volume, { volume = it }, enabled = !LocalReadOnly.current)
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-     FilledTonalIconButton(onClick = {}, enabled = !LocalReadOnly.current) { Icon(Icons.Default.Stop, null) }
-     FilledIconButton(onClick = {}, enabled = !LocalReadOnly.current, modifier = Modifier.size(60.dp)) { Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(32.dp)) }
-     FilledTonalIconButton(onClick = {}, enabled = !LocalReadOnly.current) { Icon(Icons.Default.Refresh, null) }
-    }
-    Spacer(Modifier.height(10.dp)); Pill("DEMO MODE", true)
+  Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().clip(RoundedCornerShape(27.dp))
+   .background(Brush.linearGradient(listOf(Color(0xFF1B1D50), Color(0xFF10122F))))
+   .border(1.dp, Color(0xFF2E326A), RoundedCornerShape(27.dp)).padding(20.dp),
+   horizontalAlignment = Alignment.CenterHorizontally) {
+   Box(Modifier.size(96.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF4B35F0), Color(0xFF8B3DFF)))), contentAlignment = Alignment.Center) {
+    Icon(Icons.Default.Radio, null, tint = Color.White, modifier = Modifier.size(49.dp))
    }
+   Spacer(Modifier.height(14.dp))
+   Text("Kota FM #4754", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+   Text("Radio Komunitas KOTA KITA", color = MUTED, fontSize = 11.sp)
+   Spacer(Modifier.height(12.dp))
+   Pill("ONLINE", true)
+   Spacer(Modifier.height(22.dp))
+   var playing by remember { mutableStateOf(true) }
+   var volume by remember { mutableFloatStateOf(.5f) }
+   Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    repeat(23) { i ->
+     Box(Modifier.width(6.dp).height((18 + ((i * 17) % 52)).dp).clip(RoundedCornerShape(5.dp))
+      .background(Brush.verticalGradient(listOf(Color(0xFFA748FF), Color(0xFF4B3DFF)))))
+    }
+   }
+   Spacer(Modifier.height(22.dp))
+   Text("Prambors - Top 40", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+   Text("Musik Terbaik, Untuk Kita", color = MUTED, fontSize = 11.sp)
+   Spacer(Modifier.height(18.dp))
+   FilledIconButton(onClick = { playing = !playing }, enabled = !LocalReadOnly.current,
+    modifier = Modifier.size(68.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF4A35F0))) {
+    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(34.dp))
+   }
+   Spacer(Modifier.height(16.dp))
+   Text("Volume " + (volume * 100).toInt() + "%", color = Color(0xFFD8D9FA), fontSize = 12.sp)
+   Slider(volume, { volume = it }, enabled = !LocalReadOnly.current, colors = SliderDefaults.colors(thumbColor = Color(0xFFA98BFF), activeTrackColor = Color(0xFF6D42FF)))
   }
-  Text("Kontrol radio masih simulasi UI, belum mengendalikan proses radio asli.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(22.dp))
+  Row(Modifier.padding(17.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+   Health("Status"); Health("Channel"); Health("Audio")
+  }
+  Text("Kontrol radio masih simulasi UI, belum mengendalikan proses radio asli.", color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 20.dp))
  }
 }
+
 @Composable fun Profile(user: String, role: String, openConnection: () -> Unit, logout: () -> Unit) {
- Column(Modifier.fillMaxSize()) {
-  Header("Profil", "Akun dan preferensi Control Center")
-  Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(19.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-   Box(Modifier.size(74.dp).background(Brush.linearGradient(listOf(PURPLE, CYAN)), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(40.dp)) }
-   Spacer(Modifier.height(12.dp)); Text(user, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text("Administrator • KOTA KITA", color = MUTED, fontSize = 11.sp)
+ LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+  item { Header("Profil", "Akun dan preferensi Control Center") }
+  item {
+   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().clip(RoundedCornerShape(25.dp))
+    .background(Brush.linearGradient(listOf(Color(0xFF22245A), Color(0xFF12142F))))
+    .border(1.dp, Color(0xFF30346B), RoundedCornerShape(25.dp)).padding(21.dp),
+    horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(90.dp).clip(CircleShape).background(Color(0xFF25285E)), contentAlignment = Alignment.Center) {
+     Icon(Icons.Default.Person, null, tint = Color(0xFFD6D8FF), modifier = Modifier.size(51.dp))
+    }
+    Spacer(Modifier.height(12.dp))
+    Text(if (user == "demo") "Owner KOTA KITA" else user, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    Text("@" + user + "  •  " + role, color = MUTED, fontSize = 11.sp)
+    Spacer(Modifier.height(15.dp))
+    Pill(if (role == "Setup") "SETUP ACCESS" else "OWNER", true)
+   }
   }
-  if (role == "Setup") Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(13.dp)).clickable(onClick = openConnection).padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Pengaturan", Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = CYAN) }
-  listOf("Informasi Akun", "Keamanan", "Preferensi Tampilan", "Tentang Aplikasi").forEach {
-   Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(13.dp)).padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = MUTED) }
+  item { Section("Akun", "Informasi dan pengaturan aplikasi") }
+  item {
+   Column(Modifier.padding(horizontal = 17.dp).clip(RoundedCornerShape(21.dp)).background(CARD).padding(horizontal = 15.dp)) {
+    ProfileRow(Icons.Default.Badge, "Informasi Akun", "Identitas pengguna")
+    HorizontalDivider(color = Color(0xFF292D60))
+    ProfileRow(Icons.Default.Security, "Keamanan", "Pengaturan keamanan akun")
+    HorizontalDivider(color = Color(0xFF292D60))
+    ProfileRow(Icons.Default.Palette, "Preferensi Tampilan", "Tema aplikasi")
+    HorizontalDivider(color = Color(0xFF292D60))
+    ProfileRow(Icons.Default.Info, "Tentang Aplikasi", "KOTA KITA Control Center")
+    if (role == "Setup") {
+     HorizontalDivider(color = Color(0xFF292D60))
+     Row(Modifier.fillMaxWidth().clickable(onClick = openConnection).padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+      Icon(Icons.Default.Settings, null, tint = CYAN); Spacer(Modifier.width(12.dp)); Text("Pengaturan Koneksi", Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = MUTED)
+     }
+    }
+   }
   }
-  OutlinedButton(onClick = logout, modifier = Modifier.padding(17.dp).fillMaxWidth()) { Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Keluar") }
+  item {
+   OutlinedButton(onClick = logout, modifier = Modifier.padding(17.dp).fillMaxWidth().height(50.dp),
+    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8EA3))) {
+    Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Keluar")
+   }
+  }
+ }
+}
+@Composable private fun ProfileRow(icon: ImageVector, title: String, subtitle: String) {
+ Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+  Icon(icon, null, tint = Color(0xFFA9ADEA), modifier = Modifier.size(23.dp))
+  Spacer(Modifier.width(12.dp))
+  Column(Modifier.weight(1f)) { Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text(subtitle, color = MUTED, fontSize = 10.sp) }
+  Icon(Icons.Default.ChevronRight, null, tint = MUTED)
  }
 }
 
@@ -636,15 +777,33 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 
 @Composable fun Nav(current: String, choose: (String) -> Unit) {
  val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
- Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).navigationBarsPadding().padding(top = 7.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+ Row(
+  Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
+   .clip(RoundedCornerShape(30.dp))
+   .background(Brush.verticalGradient(listOf(Color(0xFF171A3A), Color(0xFF0D0F26))))
+   .border(1.dp, Color(0xFF2B2E5C), RoundedCornerShape(30.dp))
+   .navigationBarsPadding().padding(horizontal = 5.dp, vertical = 7.dp),
+  verticalAlignment = Alignment.CenterVertically
+ ) {
   items.take(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
-  Box(Modifier.weight(1f).clickable { choose("Home") }.padding(vertical = 1.dp), contentAlignment = Alignment.Center) {
-   BrandLogo(Modifier.size(42.dp))
+  Box(Modifier.weight(1f).height(58.dp).clickable { choose("Home") }, contentAlignment = Alignment.Center) {
+   Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF181A44)).border(2.dp, Color(0xFF8B3DFF), CircleShape), contentAlignment = Alignment.Center) {
+    BrandLogo(Modifier.size(48.dp))
+   }
   }
   items.drop(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
  }
-}
+
 @Composable private fun RowScope.NavItem(name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
+ Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+  Icon(icon, null, tint = if (active) Color(0xFFD46CFF) else Color(0xFF8F95D2), modifier = Modifier.size(23.dp))
+  Spacer(Modifier.height(4.dp))
+  Text(name, color = if (active) Color(0xFFD46CFF) else Color(0xFFA4A8DA), fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+  if (active) Spacer(Modifier.height(2.dp))
+ } 
+}
+
+name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
  Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
   Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
   Spacer(Modifier.height(3.dp))
