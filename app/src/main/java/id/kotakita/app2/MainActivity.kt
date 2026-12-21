@@ -190,7 +190,9 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    BrandLogo(Modifier.size(120.dp))
    Spacer(Modifier.height(8.dp))
    Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-   Text("CONTROL CENTER", color = CYAN, fontSize = 13.sp, letterSpacing = 4.sp)
+   Text("CONTROL CENTER", color = Color(0xFFD6A0FF), fontSize = 13.sp, letterSpacing = 4.sp)
+   Spacer(Modifier.height(7.dp))
+   Text("Satu Kota, Banyak Cerita", color = Color(0xFFEEF0FF), fontSize = 12.sp)
    Spacer(Modifier.height(24.dp))
    Column(Modifier.fillMaxWidth().offset(y = formOffset.value.dp)) {
    Column(
@@ -210,12 +212,12 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      .padding(21.dp),
     verticalArrangement = Arrangement.spacedBy(13.dp)
    ) {
-    Text("Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-    Text("Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
+    Text("Masuk ke Control Center", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    Text("Kelola seluruh bot KOTA KITA dalam satu aplikasi.", color = MUTED, fontSize = 12.sp)
     OutlinedTextField(
      value = user, onValueChange = { setUser(it); message = "" },
      modifier = Modifier.fillMaxWidth(),
-     label = { Text("Username") },
+     label = { Text("ID Discord") },
      leadingIcon = { Icon(Icons.Default.Person, null) },
      singleLine = true, enabled = !isLoading
     )
