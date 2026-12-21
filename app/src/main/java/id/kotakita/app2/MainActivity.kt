@@ -110,30 +110,37 @@ fun App() {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it },
     onLogin = { enteredUser, enteredPass ->
-     if (enteredUser == "demo" && enteredPass == "kota123") { role = "Owner"; user = "demo"; pass = ""; page = "Home"; true }
-     else if (enteredUser == "setup" && enteredPass == SETUP_PIN) { role = "Setup"; user = "setup"; pass = ""; page = "Home"; true }
-     else false
+     when {
+      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; pass = ""; page = "Home"; true }
+      enteredUser == "setup" && enteredPass == SETUP_PIN -> { role = "Setup"; user = "setup"; pass = ""; page = "Setup"; true }
+      else -> {
+       val account = LocalAccounts.authenticate(context, enteredUser, enteredPass)
+       if (account != null) { role = account.role; user = account.username; pass = ""; page = "Home"; true } else false
+      }
+     }
     })
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
-     CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Profil", "Koneksi"))) {
+     CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-       "Log" -> DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Log" -> DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "home" -> "Home"; "profile" -> "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
-       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
+       "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, logout = { page = "Login"; role = ""; user = ""; pass = "" })
+       "UserManagement" -> UserManagementScreen(context) { page = if (role == "Setup") "Setup" else "Profil" }
+       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" })
        else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
       }
      }
-     if (role == "Setup" && page !in listOf("Profil", "Koneksi")) {
+     if (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement")) {
       Text("MODE SETUP • LIHAT SAJA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (page !in listOf("Home", "Log", "Profil")) Nav(page) { page = it }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil")) Nav(page) { page = it }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
