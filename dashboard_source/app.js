@@ -85,7 +85,7 @@ h+=T(37,1329,'Akses Cepat',30,{w:500})+T(609,1335,'Lihat Semua',22,{col:'#8d7bff
 h+=C(q[0],1378,q[1],120,`background:linear-gradient(160deg,${q[5]},#15173a);border-radius:22px`,q[4]=='mon'?act('detail'):go(q[4]))+`<div style="pointer-events:none">`+I(q[2],m-24,1391,48,q[6])+Tc(m,l[1]?1444:1453,l[0],20,{w:500})+(l[1]?Tc(m,1467,l[1],20,{w:500}):'')+`</div>`});
 return h}},
 
-set:{w:776,h:1570,nav:null,html(){return IMG('tim-developer.png',0,0,776,1570,'object-fit:contain')}}},
+set:{w:776,h:1570,nav:null,html(){return IMG('tim-developer.png',0,0,776,1570,'object-fit:contain')}},
 
 log:{w:764,h:916,nav:'log',html(){let h=I('back',39,74,46,'#cfd1ff',act('back'),2.800)+T(148,68,'Log Aktivitas',33,{w:700})+I('filter',674,76,46,'#b9bcf5',act('filterinfo'));
 [[40,187,'Semua','semua'],[251,139,'Bot','bot'],[412,159,'Sistem','sistem'],[594,137,'Error','error']].forEach(t=>{const s=filter==t[3];h+=`<div class="a tap ${s?'grad':''}" ${act('f:'+t[3])} style="${at(t[0],147,t[1],64)}border-radius:20px;${s?'':'background:#181b3a'};display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:500;color:${s?'#fff':'#cdd0f5'}">${t[2]}</div>`});
