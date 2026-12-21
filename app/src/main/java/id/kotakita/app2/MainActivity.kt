@@ -105,6 +105,7 @@ fun App() {
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
   connectionUrl = prefs.getString("connection_url", "") ?: ""
+  localDiagnostics = prefs.getString("diagnostic_logs", "") ?: ""
  }
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
@@ -113,7 +114,10 @@ fun App() {
     onLogin = { enteredUser, enteredPass ->
      when {
       enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; apiToken = ""; pass = ""; page = "Home"; null }
-      enteredUser == "setup" && enteredPass == SETUP_PIN -> { role = "Setup"; user = "setup"; apiToken = ""; pass = ""; page = "Setup"; null }
+      enteredUser == "setup" && enteredPass == SETUP_PIN -> try {
+       setupToken = if (connectionUrl.isNotBlank()) ControlCenterApi.setupSession(connectionUrl, enteredPass).getString("token") else ""
+       role = "Setup"; user = "setup"; apiToken = ""; pass = ""; page = "Setup"; null
+      } catch (e: Exception) { e.message ?: "PIN Setup tidak dapat diverifikasi oleh backend." }
       connectionUrl.isBlank() -> "Backend belum diatur. Masuk ke Setup lalu atur Sambungan Aplikasi."
       else -> try {
        val response = ControlCenterApi.login(connectionUrl, enteredUser, enteredPass)
@@ -131,15 +135,24 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-       "Log" -> DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
+       "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
        "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
-       "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, logout = { page = "Login"; role = ""; user = ""; pass = "" })
+       "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
-       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" })
+       "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }) { code, message ->
+        val entry = "${java.time.LocalDateTime.now()} • ERROR • $code • $message"
+        localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
+        prefs.edit().putString("diagnostic_logs", localDiagnostics).apply()
+        val authToken = if (role == "Setup") setupToken else apiToken
+        if (authToken.isNotBlank()) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+         runCatching { ControlCenterApi.reportDiagnostic(connectionUrl, authToken, "connection_test", code, message, "/api/v1/health") }
+        }
+       }
        else -> Profile(user, role, { page = "Koneksi" }) { page = "Login"; role = ""; user = ""; pass = "" }
       }
      }
