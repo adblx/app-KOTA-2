@@ -25,6 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
@@ -255,8 +260,13 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
    Column(Modifier.weight(1f)) {
-    Text("KOTA KITA", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-    Text("Control Center", color = Color(0xFFB7AFCB), fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = .5.sp)
+    Text("KOTA KITA", color = Color.White, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+    Text("Control Center", color = Color(0xFFB7AFCB), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = .5.sp)
+    Canvas(Modifier.width(44.dp).height(10.dp).padding(top = 1.dp)) {
+     val accent = Path().apply { moveTo(1f, 8f); cubicTo(13f, -1f, 27f, 1f, 42f, 4f) }
+     drawPath(accent, PURPLE.copy(alpha = .35f), style = Stroke(width = 6f, cap = StrokeCap.Round))
+     drawPath(accent, Brush.horizontalGradient(listOf(Color(0xFFB18CFF), PURPLE, Color(0xFF5B42D6))), style = Stroke(width = 2.2f, cap = StrokeCap.Round))
+    }
    }
    if (onNotifications != null) {
     IconButton(onClick = onNotifications) {
@@ -308,11 +318,6 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Image(banner, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
   }
   Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE6080A1D), Color(0x990B1028), Color(0x440B1028)))))
-  Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 18.dp)) {
-   Text("Dashboard", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-   Spacer(Modifier.height(5.dp))
-   Text("Pantau dan kelola seluruh bot KOTA KITA.", color = Color(0xFFD9D8EA), fontSize = 11.sp)
-  }
   Box(Modifier.align(Alignment.BottomEnd).padding(13.dp).size(5.dp).background(PURPLE, CircleShape))
  }
 }
@@ -320,8 +325,12 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
   item { Header("Dashboard", "Pusat kendali seluruh bot KOTA KITA") { navigate("Notifikasi") } }
   item {
-   Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-    Pill("SYSTEM ACTIVE", true)
+   Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.background(GREEN.copy(alpha = .13f), CircleShape).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+     Box(Modifier.size(7.dp).shadow(7.dp, CircleShape, ambientColor = GREEN, spotColor = GREEN).background(GREEN, CircleShape))
+     Spacer(Modifier.width(8.dp))
+     Text("SYSTEM ACTIVE", color = GREEN, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
+    }
     Spacer(Modifier.weight(1f))
     Text("Status demo", color = MUTED, fontSize = 10.sp)
    }
@@ -624,7 +633,9 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 @Composable private fun RowScope.NavItem(name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
  Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-  Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
+  Box(Modifier.size(34.dp).then(if (active) Modifier.shadow(13.dp, CircleShape, ambientColor = CYAN, spotColor = CYAN).background(Brush.radialGradient(listOf(CYAN.copy(alpha = .30f), CYAN.copy(alpha = .08f), Color.Transparent)), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+   Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
+  }
   Spacer(Modifier.height(3.dp))
   Text(name, color = if (active) CYAN else MUTED, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
  }
