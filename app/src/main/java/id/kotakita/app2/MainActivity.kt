@@ -3,6 +3,9 @@ package id.kotakita.app2
 import android.os.Bundle
 import android.graphics.BitmapFactory
 import android.util.Base64
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Animatable
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,29 @@ class MainActivity : ComponentActivity() {
   super.onCreate(savedInstanceState)
   setContent { App() }
  }
+}
+
+private class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit) {
+ @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
+ @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
+}
+
+@Composable
+fun DashboardWebView(navigate: (String) -> Unit, selectBot: (Int) -> Unit) {
+ AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
+  WebView(context).apply {
+   setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
+   settings.javaScriptEnabled = true
+   settings.domStorageEnabled = true
+   settings.allowFileAccess = true
+   settings.allowContentAccess = false
+   isVerticalScrollBarEnabled = false
+   isHorizontalScrollBarEnabled = false
+   webViewClient = WebViewClient()
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot), "KotaNative")
+   loadUrl("file:///android_asset/dashboard/index.html?s=home")
+  }
+ }, update = { })
 }
 
 @Composable
@@ -88,7 +115,7 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Profil", "Koneksi"))) {
       when (page) {
-       "Home" -> Home(bot) { page = it }
+       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> Logs()
        "Notifikasi" -> Notifications()
