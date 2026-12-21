@@ -681,7 +681,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      finally { testing = false }
     }
    }, modifier = Modifier.fillMaxWidth()) {
-    if (testing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.CloudSync, null)
+    if (testing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Cloud, null)
     Spacer(Modifier.width(8.dp)); Text("Tes Koneksi")
    }
    if (status.isNotBlank()) Text(status, color = if (good) GREEN else Color(0xFFFF9A9A), fontSize = 11.sp)
