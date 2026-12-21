@@ -3,12 +3,12 @@ from pathlib import Path
 import base64
 import re
 import shutil
+import subprocess
 
 source_dir = Path("dashboard_source")
 target_dir = Path("app/src/main/assets/dashboard")
 target_dir.mkdir(parents=True, exist_ok=True)
 
-# Vendor the exact HTML/CSS/JS and original image/font assets from APK 2.
 for item in source_dir.iterdir():
     if item.is_file():
         shutil.copy2(item, target_dir / item.name)
@@ -20,22 +20,21 @@ js_path = target_dir / "app.js"
 source = js_path.read_text(encoding="utf-8")
 tick = chr(96)
 
-# Remove original hamburger and divider, then align the original brand header left.
-pattern = r"\+I\('menu',36,81,56,'#fff',act\('menu'\),2\.400\)\+" + tick + r"<div class=.*?</div>"
+# Consume the closing template delimiter too; leaving it behind breaks all JS parsing.
+pattern = r"\+I\('menu',36,81,56,'#fff',act\('menu'\),2\.400\)\+" + tick + r"<div class=.*?</div>" + tick
 source, count = re.subn(pattern, "", source, count=1, flags=re.S)
 if count != 1:
     raise SystemExit("Could not uniquely remove APK 2 hamburger and divider")
+
 source = source.replace("T(165,66,'KOTA KITA'", "T(36,66,'KOTA KITA'")
 source = source.replace("T(165,100,'Control Center'", "T(36,100,'Control Center'")
 source = source.replace("$" + "{at(165,138,90,4)}", "$" + "{at(36,138,90,4)}")
 
-# Remove only Akses Cepat from the original Home dashboard.
 pattern = r"\nh\+=T\(37,1329,'Akses Cepat'[\s\S]*?\nreturn h\}\},"
 source, count = re.subn(pattern, "\nreturn h}},", source, count=1)
 if count != 1:
     raise SystemExit("Could not uniquely remove APK 2 Akses Cepat section")
 
-# Connect the original bottom navigation and bot cards to APK 1 native pages.
 old_listener = "if(g)show(g.dataset.go);else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}"
 new_listener = "if(g){if(cur==='home'&&['log','set','profile'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}"
 if source.count(old_listener) != 1:
@@ -49,4 +48,7 @@ if source.count(old_bot) != 1:
 source = source.replace(old_bot, new_bot)
 
 js_path.write_text(source, encoding="utf-8")
-print("Prepared original APK 2 dashboard and exact assets; removed hamburger and Akses Cepat.")
+subprocess.run(["node", "--check", str(js_path)], check=True)
+if "I('menu',36,81,56" in source or "Akses Cepat" in source:
+    raise SystemExit("Forbidden dashboard elements remain")
+print("Prepared original APK 2 dashboard; JavaScript syntax verified; hamburger and Akses Cepat removed.")
