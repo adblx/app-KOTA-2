@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val BG = Color(0xFF090D18)
 private val CARD = Color(0xFF151F32)
@@ -42,6 +44,7 @@ private val CYAN = Color(0xFF42DDF4)
 private val PURPLE = Color(0xFF8C78FF)
 private val MUTED = Color(0xFF94A2BA)
 private val GREEN = Color(0xFF45D9A0)
+private const val SETUP_PIN = "2709"
 private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
 private val LocalReadOnly = compositionLocalOf { false }
 
@@ -61,27 +64,20 @@ fun App() {
  var category by remember { mutableStateOf("Pesan Bot") }
  var picker by remember { mutableStateOf("") }
  var role by remember { mutableStateOf("") }
- var setupPin by remember { mutableStateOf("") }
  var connectionUrl by remember { mutableStateOf("") }
  val context = LocalContext.current
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
-  setupPin = prefs.getString("setup_pin", "") ?: ""
   connectionUrl = prefs.getString("connection_url", "") ?: ""
  }
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15213A), BG, Color(0xFF080B12))))) {
-   if (page == "Login") Login(user, { user = it }, pass, { pass = it }, setupPin.isNotBlank(),
+   if (page == "Login") Login(user, { user = it }, pass, { pass = it },
     onLogin = { enteredUser, enteredPass ->
      if (enteredUser == "demo" && enteredPass == "kota123") { role = "Owner"; user = "demo"; pass = ""; page = "Home"; true }
-     else if (enteredUser == "setup" && setupPin.isNotBlank() && enteredPass == setupPin) { role = "Setup"; user = "setup"; pass = ""; page = "Home"; true }
+     else if (enteredUser == "setup" && enteredPass == SETUP_PIN) { role = "Setup"; user = "setup"; pass = ""; page = "Home"; true }
      else false
-    },
-    onCreateSetup = { pin ->
-     setupPin = pin
-     prefs.edit().putString("setup_pin", pin).apply()
-     role = "Setup"; user = "setup"; pass = ""; page = "Home"
     })
    else Column(Modifier.fillMaxSize()) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -151,14 +147,12 @@ fun BrandLogo(modifier: Modifier = Modifier) {
 @Composable fun TextButton2(label: String, click: () -> Unit) { TextButton(onClick = click) { Text(label) } }
 
 @Composable
-fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, setupExists: Boolean, onLogin: (String, String) -> Boolean, onCreateSetup: (String) -> Unit) {
+fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (String) -> Unit, onLogin: (String, String) -> Boolean) {
  val context = LocalContext.current
  var isLoading by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
- var createSetup by remember { mutableStateOf(false) }
- var setupPin by remember { mutableStateOf("") }
- var confirmPin by remember { mutableStateOf("") }
- var pinMessage by remember { mutableStateOf("") }
+ var setupMode by remember { mutableStateOf(false) }
+ val scope = rememberCoroutineScope()
  val formOffset = remember { Animatable(72f) }
  LaunchedEffect(Unit) { formOffset.animateTo(0f, tween(850)) }
  val cityBackground = remember {
@@ -217,105 +211,30 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      .padding(21.dp),
     verticalArrangement = Arrangement.spacedBy(13.dp)
    ) {
-    Text("Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-    Text("Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
-    OutlinedTextField(
-     value = user, onValueChange = { setUser(it); message = "" },
-     modifier = Modifier.fillMaxWidth(),
-     label = { Text("Username") },
-     leadingIcon = { Icon(Icons.Default.Person, null) },
-     singleLine = true, enabled = !isLoading
-    )
-    OutlinedTextField(
-     value = pass, onValueChange = { setPass(it); message = "" },
-     modifier = Modifier.fillMaxWidth(),
-     label = { Text("Password") },
-     leadingIcon = { Icon(Icons.Default.Lock, null) },
-     visualTransformation = PasswordVisualTransformation(),
-     singleLine = true, enabled = !isLoading
-    )
-    Box(
-     Modifier
-      .fillMaxWidth()
-      .height(51.dp)
-      .clip(RoundedCornerShape(14.dp))
-      .background(
-       Brush.horizontalGradient(
-        listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8))
-       )
-      )
-      .clickable(enabled = !isLoading) {
-       if (user.isBlank() || pass.isBlank()) message = "Username dan password wajib diisi."
-       else {
-        isLoading = true
-        message = if (onLogin(user.trim(), pass)) "" else "Username atau password salah."
-        isLoading = false
-       }
-      },
-     contentAlignment = Alignment.Center
-    ) {
-     if (isLoading) {
-      CircularProgressIndicator(
-       modifier = Modifier.size(23.dp),
-       color = Color.White,
-       strokeWidth = 2.5.dp
-      )
-     } else {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-       Text("MASUK", fontWeight = FontWeight.Bold, color = Color.White)
-       Spacer(Modifier.width(8.dp))
-       Icon(Icons.Default.ArrowForward, null, tint = Color.White)
-      }
-     }
+    Text(if (setupMode) "Akses Setup" else "Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    Text(if (setupMode) "Masukkan PIN akses untuk membuka mode setup." else "Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
+    if (setupMode) {
+     OutlinedTextField(value = pass, onValueChange = { setPass(it.filter { ch -> ch.isDigit() }.take(4)); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("PIN Akses") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
+    } else {
+     OutlinedTextField(value = user, onValueChange = { setUser(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true, enabled = !isLoading)
+     OutlinedTextField(value = pass, onValueChange = { setPass(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     }
-    if (message.isNotBlank()) {
-     Text(
-      message,
-      color = Color(0xFFFFB4AB),
-      fontSize = 11.sp,
-      modifier = Modifier.fillMaxWidth()
-     )
+    Box(Modifier.fillMaxWidth().height(51.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8)))).clickable(enabled = !isLoading) {
+     val enteredUser = if (setupMode) "setup" else user.trim()
+     if ((!setupMode && (user.isBlank() || pass.isBlank())) || (setupMode && pass.length != 4)) { message = if (setupMode) "PIN harus 4 angka." else "Username dan password wajib diisi." }
+     else { scope.launch { isLoading = true; message = ""; delay(550); val success = onLogin(enteredUser, pass); if (!success) message = if (setupMode) "PIN akses salah." else "Username atau password salah."; isLoading = false } }
+    }, contentAlignment = Alignment.Center) {
+     if (isLoading) CircularProgressIndicator(Modifier.size(23.dp), color = Color.White, strokeWidth = 2.5.dp)
+     else Row(verticalAlignment = Alignment.CenterVertically) { Text(if (setupMode) "BUKA SETUP" else "MASUK", fontWeight = FontWeight.Bold, color = Color.White); Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowForward, null, tint = Color.White) }
     }
+    if (message.isNotBlank()) Text(message, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
    }
    Spacer(Modifier.height(13.dp))
    }
-   TextButton2(if (createSetup) "Kembali ke Login" else if (setupExists) "Akun Setup sudah dibuat" else "Buat Akun Setup") {
-    createSetup = !createSetup; setupPin = ""; confirmPin = ""; message = ""; pinMessage = ""
-   }
-   if (createSetup && !setupExists) {
-    Column(
-     Modifier.fillMaxWidth(),
-     horizontalAlignment = Alignment.CenterHorizontally,
-     verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-     OutlinedTextField(
-      value = setupPin,
-      onValueChange = { setupPin = it; pinMessage = "" },
-      modifier = Modifier.fillMaxWidth(),
-      label = { Text("Buat PIN Setup") },
-      visualTransformation = PasswordVisualTransformation(),
-      singleLine = true
-     )
-     OutlinedTextField(
-      value = confirmPin,
-      onValueChange = { confirmPin = it; pinMessage = "" },
-      modifier = Modifier.fillMaxWidth(),
-      label = { Text("Ulangi PIN") },
-      visualTransformation = PasswordVisualTransformation(),
-      singleLine = true
-     )
-     if (pinMessage.isNotBlank()) {
-      Text(pinMessage, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-     }
-     Button(
-      onClick = {
-       if (setupPin.length < 4) pinMessage = "PIN minimal 4 karakter."
-       else if (setupPin != confirmPin) pinMessage = "PIN tidak sama."
-       else onCreateSetup(setupPin)
-      },
-      modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-     ) { Text("Simpan & Masuk Setup") }
-    }
+   TextButton2(if (setupMode) "Kembali ke Login" else "Masuk dengan PIN Setup") {
+    setupMode = !setupMode
+    pass = ""
+    message = ""
    }
   }
   Text(
