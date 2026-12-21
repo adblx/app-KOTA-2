@@ -129,7 +129,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (page != "Home") Nav(page) { page = it }
+    if (page !in listOf("Home", "Log")) Nav(page) { page = it }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
