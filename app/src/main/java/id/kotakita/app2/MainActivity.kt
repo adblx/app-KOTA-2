@@ -301,7 +301,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   }.getOrNull()
  }
  Box(
-  Modifier.fillMaxWidth().height(158.dp).clip(RoundedCornerShape(22.dp))
+  Modifier.fillMaxWidth().padding(horizontal = 17.dp).height(158.dp).clip(RoundedCornerShape(22.dp))
    .background(Brush.linearGradient(listOf(Color(0xFF34245E), Color(0xFF172A48))))
  ) {
   if (banner != null) {
