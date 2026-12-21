@@ -18,6 +18,20 @@ for encoded in (source_dir / "base64").glob("*.b64"):
 
 js_path = target_dir / "app.js"
 source = js_path.read_text(encoding="utf-8")
+
+# Remove the decorative filter icon from the Log page and use Dashboard's compact navbar.
+filter_button = "+I('filter',674,76,46,'#b9bcf5',act('filterinfo'))"
+if source.count(filter_button) != 1:
+    raise SystemExit("Could not uniquely locate Log filter button")
+source = source.replace(filter_button, "")
+old_nav_class = "new Set()"  # Keep this script patch idempotent.
+old_nav = "cur=='home'?'mini':''"
+new_nav = "(cur=='home'||cur=='log')?'mini':''"
+if source.count(old_nav) == 1:
+    source = source.replace(old_nav, new_nav)
+elif source.count(new_nav) != 1:
+    raise SystemExit("Could not uniquely locate navbar sizing expression")
+
 tick = chr(96)
 
 # Consume the closing template delimiter too; leaving it behind breaks all JS parsing.
