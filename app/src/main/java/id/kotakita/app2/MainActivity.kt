@@ -1,7 +1,6 @@
 package id.kotakita.app2
 
 import android.os.Bundle
-import android.net.Uri
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -157,7 +156,7 @@ fun App() {
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
        "DemoTest" -> DemoTestScreen { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
-       "AccountSettings" -> AccountSettingsScreen(user, role == "Demo", onBack = { page = "Profil" }, onNameSaved = { user = it })
+       "AccountSettings" -> AccountSettingsScreen(user, role == "Demo", onBack = { page = "Profil" })
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }, setupPin = if (role == "Setup") SETUP_PIN else "", onSetupToken = { setupToken = it }, demoMode = role == "Demo") { code, message ->
         val entry = "${java.time.LocalDateTime.now()} • ERROR • $code • $message"
         localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
@@ -743,20 +742,18 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 
 
-@Composable fun AccountSettingsScreen(username: String, demoMode: Boolean, onBack: () -> Unit, onNameSaved: (String) -> Unit) {
- val context = LocalContext.current
- val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
+@Composable fun AccountSettingsScreen(username: String, demoMode: Boolean, onBack: () -> Unit) {
  var displayName by remember { mutableStateOf(username) }
  var newPassword by remember { mutableStateOf("") }
  var confirmPassword by remember { mutableStateOf("") }
- var selectedPhoto by remember { mutableStateOf<Uri?>(prefs.getString("profile_photo_uri", null)?.let { runCatching { Uri.parse(it) }.getOrNull() }) }
+ var selectedPhoto by remember { mutableStateOf<android.net.Uri?>(null) }
  var message by remember { mutableStateOf("") }
  var success by remember { mutableStateOf(false) }
  val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
   if (uri != null) { selectedPhoto = uri; message = "" }
  }
  val photoBitmap = remember(selectedPhoto) {
-  selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+  selectedPhoto?.let { uri -> runCatching { androidx.compose.ui.platform.LocalContext.current.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
  }
  Column(Modifier.fillMaxSize().background(BG)) {
   Header("Pengaturan Akun", "Ubah informasi dan keamanan akun")
@@ -772,25 +769,24 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Text("Ubah Password", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password baru") }, visualTransformation = PasswordVisualTransformation())
    OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Konfirmasi password baru") }, visualTransformation = PasswordVisualTransformation())
-   Text("Kosongkan kedua kolom password jika tidak ingin menggantinya.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+   Text("Kosongkan kedua kolom password jika tidak ingin mencoba perubahan password.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
    Button(onClick = {
     when {
      displayName.isBlank() -> { message = "Nama akun tidak boleh kosong."; success = false }
      (newPassword.isNotBlank() || confirmPassword.isNotBlank()) && newPassword.length < 8 -> { message = "Password baru minimal 8 karakter."; success = false }
      newPassword != confirmPassword -> { message = "Konfirmasi password tidak sama."; success = false }
-     !demoMode -> { message = "Form siap, tetapi backend belum menyediakan endpoint perubahan profil dan password. Tidak ada perubahan yang dikirim."; success = false }
+     !demoMode -> { message = "Backend belum menyediakan endpoint perubahan profil dan password. Tidak ada perubahan yang dikirim."; success = false }
      else -> {
-      onNameSaved(displayName.trim())
-      prefs.edit().putString("demo_profile_name", displayName.trim()).apply()
-      selectedPhoto?.let { prefs.edit().putString("profile_photo_uri", it.toString()).apply() }
-      message = "SIMULASI BERHASIL • Nama dan foto profil diperbarui. Password hanya disimulasikan."
+      message = "SIMULASI BERHASIL • Perubahan nama, foto, dan password hanya dicoba. Tidak ada data yang disimpan; akun Demo tetap seperti semula."
       success = true
+      displayName = username
+      selectedPhoto = null
       newPassword = ""; confirmPassword = ""
      }
     }
    }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(8.dp)); Text("Simpan Perubahan") }
    if (message.isNotBlank()) Text(message, color = if (success) GREEN else Color(0xFFFFA0A0), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-   if (demoMode) Text("Mode Demo: perubahan hanya simulasi lokal dan tidak mengubah akun server.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+   if (demoMode) Text("Mode Demo: semua perubahan hanya simulasi sementara di layar. Tidak disimpan ke perangkat maupun server.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
   }
   TextButton2("Kembali") { onBack() }
  }
