@@ -274,9 +274,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     }
    }
   }
-  Spacer(Modifier.height(6.dp))
-  Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-  Text(sub, color = MUTED, fontSize = 12.sp)
+  if (title.isNotBlank() || sub.isNotBlank()) {
+   Spacer(Modifier.height(6.dp))
+   if (title.isNotBlank()) Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+   if (sub.isNotBlank()) Text(sub, color = MUTED, fontSize = 12.sp)
+  }
  }
 }
 @Composable fun Section(title: String, sub: String) {
@@ -314,43 +316,42 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Modifier.fillMaxWidth().padding(horizontal = 17.dp).height(158.dp).clip(RoundedCornerShape(22.dp))
    .background(Brush.linearGradient(listOf(Color(0xFF34245E), Color(0xFF172A48))))
  ) {
-  if (banner != null) {
-   Image(banner, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-  }
+  if (banner != null) Image(banner, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
   Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE6080A1D), Color(0x990B1028), Color(0x440B1028)))))
-  Box(Modifier.align(Alignment.BottomEnd).padding(13.dp).size(5.dp).background(PURPLE, CircleShape))
+  Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp, end = 18.dp)) {
+   Text("Dashboard", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+   Spacer(Modifier.height(5.dp))
+   Text("Pantau & kelola semua bot KOTA KITA secara real-time.", fontSize = 11.sp, color = Color(0xFFD8D9FA), lineHeight = 16.sp)
+  }
  }
 }
+
 @Composable fun Home(selected: String, navigate: (String) -> Unit) {
  LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-  item { Header("Dashboard", "Pusat kendali seluruh bot KOTA KITA") { navigate("Notifikasi") } }
+  item { Header("", "") { navigate("Notifikasi") } }
   item {
-   Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-    Row(Modifier.background(GREEN.copy(alpha = .13f), CircleShape).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-     Canvas(Modifier.size(10.dp)) {
-      drawCircle(color = GREEN.copy(alpha = .22f), radius = 5.dp.toPx())
-      drawCircle(color = GREEN.copy(alpha = .48f), radius = 3.5.dp.toPx())
-      drawCircle(color = GREEN, radius = 2.3.dp.toPx())
+   Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.background(GREEN.copy(alpha = .13f), CircleShape).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+     Canvas(Modifier.size(9.dp)) {
+      drawCircle(color = GREEN.copy(alpha = .22f), radius = 4.5.dp.toPx())
+      drawCircle(color = GREEN.copy(alpha = .48f), radius = 3.2.dp.toPx())
+      drawCircle(color = GREEN, radius = 2.1.dp.toPx())
      }
-     Spacer(Modifier.width(8.dp))
+     Spacer(Modifier.width(7.dp))
      Text("SYSTEM ACTIVE", color = GREEN, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
     }
     Spacer(Modifier.weight(1f))
     Text("Status demo", color = MUTED, fontSize = 10.sp)
    }
   }
-  item { DashboardBanner(); }
+  item { DashboardBanner() }
   item { Section("Overview System", "Ringkasan status seluruh bot") }
   item {
-   Column(Modifier.padding(horizontal = 17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-     Metric("5", "Bot Terdaftar", Icons.Default.SmartToy)
-     Metric("4", "Bot Online", Icons.Default.Wifi, GREEN)
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-     Metric("1", "Bot Offline", Icons.Default.WifiOff, Color(0xFFFFB45C))
-     Metric("99.8%", "Uptime", Icons.Default.Speed, PURPLE)
-    }
+   Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    Metric("5", "Bot Terdaftar", Icons.Default.SmartToy)
+    Metric("4", "Bot Online", Icons.Default.Wifi, GREEN)
+    Metric("1", "Bot Offline", Icons.Default.WifiOff, Color(0xFFFFB45C))
+    Metric("99.8%", "Uptime", Icons.Default.Speed, PURPLE)
    }
   }
   item { Section("Daftar Bot", "Pantau kondisi seluruh bot KOTA KITA") }
