@@ -793,20 +793,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   }
   items.drop(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
  }
-
+}
 @Composable private fun RowScope.NavItem(name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
  Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
   Icon(icon, null, tint = if (active) Color(0xFFD46CFF) else Color(0xFF8F95D2), modifier = Modifier.size(23.dp))
   Spacer(Modifier.height(4.dp))
   Text(name, color = if (active) Color(0xFFD46CFF) else Color(0xFFA4A8DA), fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-  if (active) Spacer(Modifier.height(2.dp))
- } 
-}
-
-name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
- Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-  Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
-  Spacer(Modifier.height(3.dp))
-  Text(name, color = if (active) CYAN else MUTED, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
  }
 }
