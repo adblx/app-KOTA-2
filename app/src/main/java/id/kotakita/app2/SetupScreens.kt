@@ -59,6 +59,78 @@ private fun SetupAction(title: String, detail: String, icon: androidx.compose.ui
     }
 }
 
+@Composable
+fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back: () -> Unit) {
+    var remoteEntries by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    fun refresh() {
+        if (baseUrl.isBlank() || token.isBlank()) {
+            loadError = "Log server belum tersedia. Periksa koneksi dan sesi akun."
+            return
+        }
+        scope.launch {
+            loading = true
+            loadError = ""
+            try {
+                val array = ControlCenterApi.diagnostics(baseUrl, token).optJSONArray("logs") ?: JSONArray()
+                remoteEntries = (0 until array.length()).mapNotNull { i ->
+                    val item = array.optJSONObject(i) ?: return@mapNotNull null
+                    listOf(
+                        item.optString("created_at"), item.optString("level").uppercase(),
+                        item.optString("code"), item.optString("operation"),
+                        item.optString("message"), item.optString("endpoint")
+                    ).filter { it.isNotBlank() }.joinToString(" • ")
+                }
+            } catch (e: Exception) {
+                loadError = e.message ?: "Gagal memuat log dari backend."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(baseUrl, token) { refresh() }
+    Column(Modifier.fillMaxSize().background(SETUP_BG)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, null) }
+            Column(Modifier.weight(1f)) {
+                Text("Log Diagnostik", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Error koneksi dan sistem yang diizinkan untuk role ini", color = SETUP_MUTED, fontSize = 10.sp)
+            }
+            IconButton(onClick = { refresh() }, enabled = !loading) {
+                Icon(Icons.Default.Refresh, "Muat ulang", tint = SETUP_ACCENT)
+            }
+        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (loadError.isNotBlank()) Text(loadError, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 17.dp, vertical = 6.dp))
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (localEntries.isNotBlank()) {
+                val local = localEntries.lines().filter { it.isNotBlank() }.asReversed()
+                item { Text("LOG PERANGKAT", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                items(local) { entry ->
+                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                        Text(entry, color = Color.White, fontSize = 11.sp)
+                    }
+                }
+            }
+            if (remoteEntries.isNotEmpty()) {
+                item { Text("LOG BACKEND", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                items(remoteEntries) { entry ->
+                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                        Text(entry, color = Color.White, fontSize = 11.sp)
+                    }
+                }
+            }
+            if (localEntries.isBlank() && remoteEntries.isEmpty() && loadError.isBlank() && !loading) {
+                item { Text("Belum ada log diagnostik.", color = SETUP_MUTED, fontSize = 12.sp) }
+            }
+        }
+    }
+}
+
 private data class ServerAccount(val id: String, val username: String, val role: String, val active: Boolean)
 
 @Composable
