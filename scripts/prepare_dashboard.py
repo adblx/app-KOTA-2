@@ -58,9 +58,10 @@ old_listener = "if(g)show(g.dataset.go);else if(a){const[n,v]=a.dataset.act.spli
 new_listener = "if(g){if(cur==='home'&&['log','set','profile'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}"
 bridged_listener = "if(g){if((cur==='home'||cur==='log')&&['log','set','profile','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}"
 profile_listener = "if(g){if(['home','log','profile'].includes(cur)&&['log','set','profile','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');if(cur==='profile'&&n==='logout'&&window.KotaNative){window.KotaNative.logout();return}A[n](v)}"
+owner_listener = "if(g){if(['home','log','profile'].includes(cur)&&['log','set','profile','users','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');if(cur==='profile'&&n==='logout'&&window.KotaNative){window.KotaNative.logout();return}A[n](v)}"
 if source.count(old_listener) == 1:
     source = source.replace(old_listener, new_listener)
-elif source.count(new_listener) != 1 and source.count(bridged_listener) != 1 and source.count(profile_listener) != 1:
+elif source.count(new_listener) != 1 and source.count(bridged_listener) != 1 and source.count(profile_listener) != 1 and source.count(owner_listener) != 1:
     raise SystemExit("APK 2 navigation listener is missing or ambiguous")
 
 old_bot = "bot(i){if(+i==4)return show('radio');bot=+i;show('set')},"
