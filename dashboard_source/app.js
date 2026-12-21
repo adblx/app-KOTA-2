@@ -85,20 +85,7 @@ h+=T(37,1329,'Akses Cepat',30,{w:500})+T(609,1335,'Lihat Semua',22,{col:'#8d7bff
 h+=C(q[0],1378,q[1],120,`background:linear-gradient(160deg,${q[5]},#15173a);border-radius:22px`,q[4]=='mon'?act('detail'):go(q[4]))+`<div style="pointer-events:none">`+I(q[2],m-24,1391,48,q[6])+Tc(m,l[1]?1444:1453,l[0],20,{w:500})+(l[1]?Tc(m,1467,l[1],20,{w:500}):'')+`</div>`});
 return h}},
 
-set:{w:776,h:1570,nav:null,html(){const b=BOTS[bot],m=msg();return I('back',40,98,46,'#cfd1ff',act('back'),2.800)+T(149,99,'Pengaturan Bot',35,{w:700})+I('house',682,93,54,'#cfd1ff',go('home'))
-+T(43,192,'Pilih Bot',28,{w:500})+C(43,235,692,129,'',act('pickbot'))+`<div style="pointer-events:none">`+IMG(bot==0?'camatbig.png':`bot${bot}.png`,69,249,102,102)+T(199,265,b[0],28,{w:500})
-+`<div class="a" style="${at(200,311,18,18)}border-radius:50%;background:${b[2]?'#14ef7c':'#ff5a6e'}"></div>`+T(227,306,b[2]?'Online':'Offline',23,{col:b[2]?'#14ef7c':'#ff5a6e',w:500})+I('down',664,282,38,'#bfc3ff','',3)+`</div>`
-+T(43,404,'Pilih Kategori',28,{w:500})+C(43,448,692,100,'',act('pickcat'))+`<div style="pointer-events:none"><div class="a" style="${at(72,465,68,68)}border-radius:50%;background:#1d2680"></div>`+I('gear',83,476,46,'#b9c6ff')+T(166,481,CATS[cat],28,{w:500})+I('down',664,479,38,'#bfc3ff','',3)+`</div>`
-+C(31,583,716,971,'border-radius:30px')+T(59,611,'Pengaturan Pesan',33,{w:700})+`<div class="a" style="${at(59,674,660,2)}background:#2b2f5e"></div>`
-+IMG('robot.png',64,698,86,80,'border-radius:14px')+T(161,706,['Pesan Selamat Datang','Peringatan Otomatis','Notifikasi Aktivitas'][cat],26,{w:500})+T(161,747,['Kirim pesan saat member baru bergabung.','Kirim peringatan saat aturan dilanggar.','Kirim kabar saat ada aktivitas bot.'][cat],20.500,{col:'#b4b7e0'})
-+`<div class="a tap" id="sw" ${act('toggle')} style="${at(620,714,90,50)}border-radius:30px"><div class="a" style="${at(0,5,40,40)}border-radius:50%;background:#fff"></div></div>`
-+T(58,820,'Isi Pesan',26,{col:'#e4e6ff'})+C(59,866,660,229,'background:#11132c;border-color:#2e3364;border-radius:18px;box-shadow:none')
-+`<textarea class="a" id="txt" spellcheck="false" placeholder="Tulis pesan…" style="${at(84,884,615,196)}font-size:26.500px;line-height:35px;white-space:pre-wrap">${m.text.replace(/</g,'&lt;')}</textarea>`
-+T(58,1143,'Gambar / GIF (Opsional)',26,{col:'#e4e6ff'})+IMG(m.img,59,1197,393,202,'border-radius:18px;object-fit:cover',act('pick'))
-+`<div class="a tap" ${act('pick')} style="${at(477,1197,245,202)}border:2px dashed #383d72;border-radius:18px"></div>`
-+T(585,1251,'+',52,{col:'#b9bcf0',s:'pointer-events:none;margin-left:2px'})+Tc(601,1310,'Tambah Gambar',22.500,{col:'#c3c6f4'})
-+`<div class="a grad tap" style="${at(58,1431,669,96)}border-radius:22px" ${act('save')}></div><div style="pointer-events:none">`+I('save',254,1458,42,'#e6e4ff')+T(317,1463,'Simpan Perubahan',26,{w:700})+`</div>`},
-after(){paintSw(msg().on)}},
+set:{w:776,h:1570,nav:null,html(){return IMG('tim-developer.png',0,0,776,1570,'object-fit:contain')}}},
 
 log:{w:764,h:916,nav:'log',html(){let h=I('back',39,74,46,'#cfd1ff',act('back'),2.800)+T(148,68,'Log Aktivitas',33,{w:700})+I('filter',674,76,46,'#b9bcf5',act('filterinfo'));
 [[40,187,'Semua','semua'],[251,139,'Bot','bot'],[412,159,'Sistem','sistem'],[594,137,'Error','error']].forEach(t=>{const s=filter==t[3];h+=`<div class="a tap ${s?'grad':''}" ${act('f:'+t[3])} style="${at(t[0],147,t[1],64)}border-radius:20px;${s?'':'background:#181b3a'};display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:500;color:${s?'#fff':'#cdd0f5'}">${t[2]}</div>`});
