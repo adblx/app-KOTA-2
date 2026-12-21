@@ -10,6 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout APK 2 reference assets
+        uses: actions/checkout@v4
+        with:
+          repository: adblx/Contoh-apk
+          ref: main
+          path: reference-apk2
+      - name: Prepare original APK 2 dashboard assets
+        run: |
+          mkdir -p app/src/main/assets/dashboard
+          cp -a reference-apk2/extracted/assets/. app/src/main/assets/dashboard/
+          python3 scripts/prepare_dashboard.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
