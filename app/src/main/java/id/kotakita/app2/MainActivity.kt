@@ -671,7 +671,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit) {
+@Composable fun ConnectionSettings(url: String, onUrlChange: (String) -> Unit, back: () -> Unit, onDiagnostic: (String, String) -> Unit) {
  var draft by remember(url) { mutableStateOf(url) }
  var testing by remember { mutableStateOf(false) }
  var status by remember { mutableStateOf("") }
@@ -690,7 +690,21 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
       val result = ControlCenterApi.health(draft)
       good = true
       status = "Terhubung • " + result.optString("service") + if (result.optBoolean("setup_required")) " • Menunggu Owner pertama" else " • Backend siap"
-     } catch (e: Exception) { status = e.message ?: "Koneksi gagal." }
+     } catch (e: Exception) {
+      status = e.message ?: "Koneksi gagal."
+      val detail = status
+      val code = when {
+       e is java.net.UnknownHostException || detail.contains("unable to resolve", true) -> "DNS_ERROR"
+       e is javax.net.ssl.SSLException || detail.contains("SSL", true) || detail.contains("certificate", true) -> "SSL_ERROR"
+       e is java.net.SocketTimeoutException || detail.contains("timeout", true) -> "TIMEOUT"
+       detail.contains("HTTP 401") -> "HTTP_401"
+       detail.contains("HTTP 403") -> "HTTP_403"
+       detail.contains("HTTP 404") -> "HTTP_404"
+       detail.contains("HTTP 5") -> "HTTP_5XX"
+       else -> "CONNECTION_ERROR"
+      }
+      onDiagnostic(code, detail)
+     }
      finally { testing = false }
     }
    }, modifier = Modifier.fillMaxWidth()) {
