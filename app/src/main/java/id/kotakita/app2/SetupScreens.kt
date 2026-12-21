@@ -1,6 +1,11 @@
 package id.kotakita.app2
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,6 +74,9 @@ fun UserManagementScreen(context: Context, back: () -> Unit) {
     var selectedRole by remember(ownerExists) { mutableStateOf(if (ownerExists) "Admin" else "Owner") }
     var message by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredAccounts = accounts.filter { it.username.contains(searchQuery.trim(), ignoreCase = true) }
     val roles = if (ownerExists) listOf("Admin", "Operator", "Viewer") else listOf("Owner")
 
     Column(Modifier.fillMaxSize().background(SETUP_BG)) {
@@ -120,12 +130,49 @@ fun UserManagementScreen(context: Context, back: () -> Unit) {
                 }
             }
             item {
-                Text("Akun Terdaftar", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 5.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 5.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Daftar Akun Pengguna", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            searchExpanded = !searchExpanded
+                            if (!searchExpanded) searchQuery = ""
+                        }) {
+                            Icon(
+                                if (searchExpanded) Icons.Default.Close else Icons.Default.Search,
+                                contentDescription = if (searchExpanded) "Tutup pencarian" else "Cari akun",
+                                tint = SETUP_ACCENT
+                            )
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = searchExpanded,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Cari nama pengguna") },
+                            placeholder = { Text("Contoh: lisa") },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Hapus pencarian")
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
             }
             if (accounts.isEmpty()) {
                 item { Text("Belum ada akun. Buat Owner pertama untuk memulai.", color = SETUP_MUTED, fontSize = 11.sp) }
+            } else if (filteredAccounts.isEmpty()) {
+                item { Text("Tidak ada akun yang cocok dengan \"$searchQuery\".", color = SETUP_MUTED, fontSize = 11.sp) }
             } else {
-                items(accounts) { account ->
+                items(filteredAccounts) { account ->
                     Row(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(13.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Cloud, null, tint = SETUP_ACCENT)
                         Spacer(Modifier.width(11.dp))
