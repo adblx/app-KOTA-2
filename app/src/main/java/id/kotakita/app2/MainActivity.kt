@@ -160,7 +160,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  LaunchedEffect(Unit) { formOffset.animateTo(0f, tween(850)) }
  val cityBackground = remember {
   runCatching {
-   BitmapFactory.decodeStream(context.assets.open("login_apk2.jpg"))?.asImageBitmap()
+   BitmapFactory.decodeStream(context.assets.open("login_city_bg.png"))?.asImageBitmap()
   }.getOrNull()
  }
 
@@ -178,7 +178,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   Box(
    Modifier.fillMaxSize().background(
     Brush.verticalGradient(
-     listOf(Color(0x33080A1D), Color(0x66080A1D), Color(0xCC080A1D))
+     listOf(Color(0x33050A24), Color(0x55070B27), Color(0x99070B20))
     )
    )
   )
@@ -190,7 +190,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    BrandLogo(Modifier.size(120.dp))
    Spacer(Modifier.height(8.dp))
    Text("KOTA KITA", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-   Text("CONTROL CENTER", color = Color(0xFFB9B7F4), fontSize = 13.sp, letterSpacing = 4.sp)
+   Text("CONTROL CENTER", color = CYAN, fontSize = 13.sp, letterSpacing = 4.sp)
    Spacer(Modifier.height(24.dp))
    Column(Modifier.fillMaxWidth().offset(y = formOffset.value.dp)) {
    Column(
@@ -199,12 +199,12 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      .clip(RoundedCornerShape(25.dp))
      .background(
       Brush.linearGradient(
-       listOf(Color(0xF01B194A), Color(0xF0121238), Color(0xF00F102F))
+       listOf(Color(0xE61B2945), Color(0xD9101830), Color(0xE60B1225))
       )
      )
      .border(
       1.dp,
-      Brush.linearGradient(listOf(Color(0xAA7A5CFF), Color(0x665B50E0), Color(0x887A5CFF))),
+      Brush.linearGradient(listOf(Color(0x887E8CFF), Color(0x5542DDF4), Color(0x667C4DFF))),
       RoundedCornerShape(25.dp)
      )
      .padding(21.dp),
@@ -234,7 +234,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
       .clip(RoundedCornerShape(14.dp))
       .background(
        Brush.horizontalGradient(
-        listOf(Color(0xFF3350FF), Color(0xFF4A32F5), Color(0xFF6A2CF2))
+        listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8))
        )
       )
       .clickable(enabled = !isLoading) {
