@@ -64,13 +64,13 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-private class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
 }
 
 @Composable
-fun DashboardWebView(navigate: (String) -> Unit, selectBot: (Int) -> Unit) {
+fun DashboardWebView(startPage: String = "home", navigate: (String) -> Unit, selectBot: (Int) -> Unit) {
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -82,7 +82,7 @@ fun DashboardWebView(navigate: (String) -> Unit, selectBot: (Int) -> Unit) {
    isHorizontalScrollBarEnabled = false
    webViewClient = WebViewClient()
    addJavascriptInterface(DashboardBridge(this, navigate, selectBot), "KotaNative")
-   loadUrl("file:///android_asset/dashboard/index.html?s=home")
+   loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { })
 }
@@ -117,7 +117,7 @@ fun App() {
       when (page) {
        "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> "Log"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Pengaturan" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-       "Log" -> Logs()
+       "Log" -> DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "Pengaturan" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = "Profil" })
