@@ -233,7 +233,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    }
    TextButton2(if (setupMode) "Kembali ke Login" else "Masuk dengan PIN Setup") {
     setupMode = !setupMode
-    pass = ""
+    setPass("")
     message = ""
    }
   }
