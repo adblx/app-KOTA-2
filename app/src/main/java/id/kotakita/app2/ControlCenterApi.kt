@@ -42,6 +42,18 @@ object ControlCenterApi {
             }
         }
 
+    suspend fun setupSession(baseUrl: String, pin: String): JSONObject =
+        request(baseUrl, "/api/v1/setup/session", "POST", JSONObject().put("setup_pin", pin))
+
+    suspend fun diagnostics(baseUrl: String, token: String): JSONObject =
+        request(baseUrl, "/api/v1/diagnostics?limit=100", token = token)
+
+    suspend fun reportDiagnostic(baseUrl: String, token: String, operation: String, code: String, message: String, endpoint: String = ""): JSONObject =
+        request(baseUrl, "/api/v1/diagnostics", "POST",
+            JSONObject().put("source", "client").put("operation", operation)
+                .put("code", code).put("message", message.take(500))
+                .put("endpoint", endpoint).put("level", "error"), token)
+
     suspend fun health(baseUrl: String) = request(baseUrl, "/api/v1/health")
     suspend fun setupStatus(baseUrl: String) = request(baseUrl, "/api/v1/setup/status")
     suspend fun bootstrap(baseUrl: String, pin: String, username: String, password: String): JSONObject =
