@@ -214,14 +214,14 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     Text(if (setupMode) "Akses Setup" else "Selamat Datang", fontSize = 23.sp, fontWeight = FontWeight.Bold)
     Text(if (setupMode) "Masukkan PIN akses untuk membuka mode setup." else "Masuk untuk mengelola ekosistem bot KOTA KITA.", color = MUTED, fontSize = 12.sp)
     if (setupMode) {
-     OutlinedTextField(value = pass, onValueChange = { setPass(it.filter { ch -> ch.isDigit() }.take(4)); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("PIN Akses") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
+     OutlinedTextField(value = pass, onValueChange = { setPass(it.filter { ch -> ch.isDigit() }); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("PIN Akses") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     } else {
      OutlinedTextField(value = user, onValueChange = { setUser(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true, enabled = !isLoading)
      OutlinedTextField(value = pass, onValueChange = { setPass(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     }
     Box(Modifier.fillMaxWidth().height(51.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8)))).clickable(enabled = !isLoading) {
      val enteredUser = if (setupMode) "setup" else user.trim()
-     if ((!setupMode && (user.isBlank() || pass.isBlank())) || (setupMode && pass.length != 4)) { message = if (setupMode) "PIN harus 4 angka." else "Username dan password wajib diisi." }
+     if ((!setupMode && (user.isBlank() || pass.isBlank())) || (setupMode && pass.isBlank())) { message = if (setupMode) "PIN wajib diisi." else "Username dan password wajib diisi." }
      else { scope.launch { isLoading = true; message = ""; delay(550); val success = onLogin(enteredUser, pass); if (!success) message = if (setupMode) "PIN akses salah." else "Username atau password salah."; isLoading = false } }
     }, contentAlignment = Alignment.Center) {
      if (isLoading) CircularProgressIndicator(Modifier.size(23.dp), color = Color.White, strokeWidth = 2.5.dp)
