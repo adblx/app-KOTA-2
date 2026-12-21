@@ -46,7 +46,7 @@ const key=()=>`msg_${bot}_${cat}`;
 const msg=()=>store.get(key(),{on:true,text:bot==0&&cat==0?WELCOME:'',img:'welcome.png'});
 
 const nav=sel=>{const it=(x,i,l,s)=>`<div class="ni tap ${sel==s?'sel':''}" style="left:${x}px" ${go(s)}>${svg(i)}${l}</div>`;
-return `<div class="nav ${cur=='home'?'mini':''}">${it(72,'home','Home','home')}${it(212,'log','Log','log')}${it(538,'gear','Pengaturan','set')}${it(678,'user','Profil','profile')}<img class="center tap" src="logo.png" ${go('home')}></div>`};
+return `<div class="nav ${cur=='home'?'mini':''}">${it(72,'home','Home','home')}${it(212,'log','Log','log')}${it(538,'gear','Pengaturan','set')}${it(678,'user','Profil','profile')}<img class="center tap" src="logo_navbar.png" ${go('home')} style="object-fit:contain"></div>`};
 
 const S={
 login:{w:772,h:1610,html(){return IMG('login.jpg',0,0,772,1610)
@@ -155,7 +155,7 @@ let draft=null;
 const A={
 login(){const u=$('uid').value.trim(),p=$('pw').value;if(!u||!p)return toast('Isi ID Discord dan Password dulu');$('pw').blur();hist=[];show('home')},
 eye(){const p=$('pw'),h=p.type=='password';p.type=h?'text':'password';document.querySelector('[data-act=eye]').innerHTML=svg(h?'eye':'eyeoff')},
-back(){goBack()},
+back(){if(cur==='log'&&window.KotaNative){window.KotaNative.navigate('home');return}goBack()},
 menu(){const to=['set','log','radio','profile'];sheet('Menu',['Pengaturan Bot','Log Aktivitas','Kontrol Radio','Profil'],i=>show(to[i]))},
 notif(){sheet('Notifikasi',['Pak Polisi — Terjadi error: API timeout (09:32)','AI Manager — Bot kembali online (09:28)'])},
 detail(){sheet('Monitoring Sistem (data contoh)',['Bot terdaftar: 5\nOnline: 4 • Offline: 1\nUptime: 99.8%'])},
@@ -171,7 +171,7 @@ play(){playing=!playing;paintPlay()},
 acc(){toast('Pengaturan akun belum tersedia di versi contoh')},
 about(){sheet('Tentang Aplikasi',['KOTA KITA Control Center v1.0.0\nVersi tampilan: data masih contoh, belum tersambung ke bot.'])},
 logout(){hist=[];show('login')}};
-document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const g=e.target.closest('[data-go]'),a=e.target.closest('[data-act]');if(g)show(g.dataset.go);else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}});
+document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const g=e.target.closest('[data-go]'),a=e.target.closest('[data-act]');if(g){if((cur==='home'||cur==='log')&&['log','set','profile','home'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}});
 document.addEventListener('input',e=>{if(e.target.id=='vol'){vol=+e.target.value;store.set('vol',vol);paintVol()}});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const m=msg();m.text=$('txt').value;m.img=c.toDataURL('image/jpeg',.85);store.set(key(),m);render()};im.src=r.result};r.readAsDataURL(f);e.target.value=''};
 let lw=innerWidth,lh=innerHeight;addEventListener('resize',()=>{if(innerWidth!=lw||Math.abs(innerHeight-lh)>250&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){lw=innerWidth;lh=innerHeight;render()}});
