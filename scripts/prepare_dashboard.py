@@ -4,20 +4,24 @@ import re
 
 path = Path("app/src/main/assets/dashboard/app.js")
 source = path.read_text(encoding="utf-8")
-
 tick = chr(96)
-pattern = r"\+I\('menu',36,81,56,'#fff',act\('menu'\),2\.400\)\+" + tick + r".*?" + tick + r"\+T\(165,66,'KOTA KITA'"
-source, count = re.subn(pattern, "+T(36,66,'KOTA KITA'", source, count=1, flags=re.S)
+
+# Remove original hamburger and divider, then align the original brand header left.
+pattern = r"\+I\('menu',36,81,56,'#fff',act\('menu'\),2\.400\)\+" + tick + r"<div class=.*?</div>"
+source, count = re.subn(pattern, "", source, count=1, flags=re.S)
 if count != 1:
     raise SystemExit("Could not uniquely remove APK 2 hamburger and divider")
+source = source.replace("T(165,66,'KOTA KITA'", "T(36,66,'KOTA KITA'")
 source = source.replace("T(165,100,'Control Center'", "T(36,100,'Control Center'")
 source = source.replace("$" + "{at(165,138,90,4)}", "$" + "{at(36,138,90,4)}")
 
+# Remove only Akses Cepat from the original Home dashboard.
 pattern = r"\nh\+=T\(37,1329,'Akses Cepat'[\s\S]*?\nreturn h\}\},"
 source, count = re.subn(pattern, "\nreturn h}},", source, count=1)
 if count != 1:
     raise SystemExit("Could not uniquely remove APK 2 Akses Cepat section")
 
+# Connect the original bottom navigation and bot cards to APK 1 native pages.
 old_listener = "if(g)show(g.dataset.go);else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}"
 new_listener = "if(g){if(cur==='home'&&['log','set','profile'].includes(g.dataset.go)&&window.KotaNative){window.KotaNative.navigate(g.dataset.go);return}show(g.dataset.go)}else if(a){const[n,v]=a.dataset.act.split(':');A[n](v)}"
 if source.count(old_listener) != 1:
