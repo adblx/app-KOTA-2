@@ -111,7 +111,7 @@ const rows=isDemo?[['chart','Tes Sistem','test'],['gear','Pengaturan API','api']
 const y0=575,cardH=rows.length*68+8;h+=C(27,570,711,cardH,'border-radius:28px;background:linear-gradient(145deg,#191c3d,#11142e);border-color:#2b3058');
 rows.forEach((r,i)=>{const y=y0+i*68;h+=`<div class="a tap" ${act(r[2])} style="${at(35,y,695,65)}${i?'border-top:1px solid #2b3058':''}"></div><div style="pointer-events:none">`+I(r[0],57,y+15,34,'#dfe1ff')+T(119,y+17,r[1],25,{w:500})+I('right',680,y+16,30,'#aeb2f0','',2.600)+`</div>`});
 const logoutY=570+cardH+17;h+=C(27,logoutY,711,68,'border-radius:22px;background:linear-gradient(100deg,#76263f,#401a32);border-color:#a83c5d',act('logout'))+I('logout',61,logoutY+17,34,'#ff9bad')+T(119,logoutY+17,'Keluar',26,{w:700,col:'#fff'});
-+})()
+})()
 return h}},
 
 radio:{w:764,h:916,nav:'profile',html(){let h=I('back',36,75,46,'#cfd1ff',act('back'),2.800)+T(144,68,'Kontrol Radio',33,{w:700})+I('eq',676,77,46,'#8c5cff',act('detail'))
