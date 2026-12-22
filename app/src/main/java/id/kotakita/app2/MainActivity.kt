@@ -324,7 +324,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun Header(title: String, sub: String, onNotifications: (() -> Unit)? = null, showBrand: Boolean = true) {
+@Composable fun Header(title: String, sub: String, showBrand: Boolean = true, onNotifications: (() -> Unit)? = null) {
  Column(
   Modifier.fillMaxWidth()
    .background(Brush.horizontalGradient(listOf(Color(0xFF111018), Color(0xFF17131F), Color(0xFF101018))))
