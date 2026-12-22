@@ -895,8 +895,8 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   .navigationBarsPadding().padding(horizontal = 5.dp, vertical = 4.dp),
   verticalAlignment = Alignment.CenterVertically) {
   items.take(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
-  Box(Modifier.weight(1f).height(54.dp).clickable { choose("Home") }, contentAlignment = Alignment.Center) {
-   BrandLogo(Modifier.size(52.dp))
+  Box(Modifier.weight(1f).height(64.dp).clickable { choose("Home") }, contentAlignment = Alignment.Center) {
+   BrandLogo(Modifier.size(64.dp))
   }
   items.drop(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
  }
