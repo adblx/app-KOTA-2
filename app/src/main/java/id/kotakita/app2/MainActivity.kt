@@ -850,7 +850,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      listOf("Owner", "Pengurus", "Developer").forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { roleChoice = choice; expanded = false }) }
     }
    }
-   Button(enabled = username.length >= 3 && displayName.isNotBlank() && password.length >= 8 && password == confirmPassword, onClick = {
+   Button(enabled = username.length in 7..32 && username.takeLast(4).all { it.isDigit() } && displayName.isNotBlank() && password.length >= 8 && password == confirmPassword, onClick = {
     result = "SIMULASI BERHASIL • Akun '$username' ($displayName) dengan role $roleChoice hanya contoh. Tidak dikirim ke server."
     username = "user" + kotlin.random.Random.nextInt(1000, 10000)
     displayName = ""; password = ""; confirmPassword = ""
