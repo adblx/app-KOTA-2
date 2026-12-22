@@ -104,7 +104,7 @@ profile:{w:766,h:1050,nav:'profile',html(){let h=I('back',33,76,46,'#cfd1ff',act
 +C(53,331,122,122,'border-radius:50%;background:linear-gradient(145deg,#8c78ff,#42ddf4);border:3px solid #c5c4ff88')
 +C(61,339,106,106,'border-radius:50%;background:#20254a;border:2px solid #d8d9ff55')
 +I('person',87,365,54,'#f5f4ff')
-+[['idc','ID Pengguna','Belum tersedia',315],['role','Role',window.KotaNative?window.KotaNative.profileRole():'Pengguna',385],['date','Bergabung Sejak','Belum tersedia',455]].forEach((r,i)=>{h+=T(205,r[3],r[1],28,{col:'#b4b7e0',w:500})+T(420,r[3],r[2],28,{s:'width:280px;text-align:right',w:500});if(i<2)h+=`<div class="a" style="${at(205,r[3]+39,495,1)}background:#2b3058"></div>`});
+;[['idc','ID Pengguna','Belum tersedia',315],['role','Role',window.KotaNative?window.KotaNative.profileRole():'Pengguna',385],['date','Bergabung Sejak','Belum tersedia',455]].forEach((r,i)=>{h+=T(205,r[3],r[1],28,{col:'#b4b7e0',w:500})+T(420,r[3],r[2],28,{s:'width:280px;text-align:right',w:500});if(i<2)h+=`<div class="a" style="${at(205,r[3]+39,495,1)}background:#2b3058"></div>`});
 h+=T(37,535,'Menu Akun',25,{w:700});
 (()=>{const isOwner=window.KotaNative&&window.KotaNative.profileRole()==='Owner';const isDemo=window.KotaNative&&window.KotaNative.profileRole()==='Demo';
 const rows=isDemo?[['chart','Tes Sistem','test'],['gear','Pengaturan API','api'],['user','Buat Akun','create'],['doc','Pengaturan Akun','acc'],['bell','Notifikasi','notif']]:isOwner?[['users','Manajemen Pengguna','manageusers'],['doc','Pengaturan Akun','acc'],['bell','Notifikasi','notif'],['info','Tentang Aplikasi','about']]:[['doc','Pengaturan Akun','acc'],['bell','Notifikasi','notif'],['info','Tentang Aplikasi','about']];
