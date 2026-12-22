@@ -26,10 +26,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 
-private val SETUP_BG = Color(0xFF090D18)
-private val SETUP_CARD = Color(0xFF151F32)
-private val SETUP_MUTED = Color(0xFF94A2BA)
-private val SETUP_ACCENT = Color(0xFF42DDF4)
+private val SETUP_BG = Color(0xFF080A1D)
+private val SETUP_CARD = Color(0xFF191C3D)
+private val SETUP_MUTED = Color(0xFFA4A8DA)
+private val SETUP_ACCENT = Color(0xFF9A78FF)
 
 @Composable
 fun SetupHome(openConnection: () -> Unit, openAccounts: () -> Unit, openDiagnostics: () -> Unit, logout: () -> Unit) {
@@ -131,14 +131,16 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
     }
 }
 
-private data class ServerAccount(val id: String, val username: String, val role: String, val active: Boolean)
+private data class ServerAccount(val id: String, val username: String, val displayName: String, val role: String, val active: Boolean)
 
 @Composable
 fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setupPin: String, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     var accounts by remember { mutableStateOf<List<ServerAccount>>(emptyList()) }
-    var username by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("user" + kotlin.random.Random.nextInt(1000, 10000)) }
+    var displayName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf("Pengurus") }
     var roleMenu by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -160,7 +162,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                     val array = ControlCenterApi.accounts(baseUrl, token).optJSONArray("accounts") ?: JSONArray()
                     accounts = (0 until array.length()).mapNotNull { i ->
                         val a = array.optJSONObject(i) ?: return@mapNotNull null
-                        ServerAccount(a.optString("id"), a.optString("username"), a.optString("role"), a.optBoolean("active"))
+                        ServerAccount(a.optString("id"), a.optString("username"), a.optString("display_name", a.optString("username")), a.optString("role"), a.optBoolean("active"))
                     }
                 }
             } catch (e: Exception) { message = e.message ?: "Gagal memuat data server."; error = true }
@@ -173,7 +175,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
         Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, null) }
             Column(Modifier.weight(1f)) {
-                Text(if (isSetup) "Buat Owner Pertama" else "Manajemen Akun", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(if (isSetup) "Buat Owner Pertama" else "Buat Akun", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Data akun tersimpan di backend server", color = SETUP_MUTED, fontSize = 11.sp)
             }
         }
@@ -185,19 +187,19 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                     if (isSetup && ownerExists) {
                         Text("Owner pertama sudah dibuat. Keluar dari Setup lalu login dengan akun Owner.", color = Color(0xFF45D9A0), fontSize = 12.sp)
                     } else {
-                        OutlinedTextField(username, { username = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
+                        OutlinedTextField(username, { username = it.filter { ch -> ch.isLetterOrDigit() }; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Empat angka acak ditambahkan otomatis di belakang username.") })
+                        if (!isSetup) OutlinedTextField(displayName, { displayName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama Pengguna") })
                         OutlinedTextField(password, { password = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password (minimal 8 karakter)") }, visualTransformation = PasswordVisualTransformation())
+                        if (!isSetup) OutlinedTextField(confirmPassword, { confirmPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ulangi Password") }, visualTransformation = PasswordVisualTransformation())
                         if (!isSetup) {
                             Box {
-                                OutlinedButton(onClick = { roleMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(when (selectedRole) { "Owner" -> "👑 Owner"; "Pengurus" -> "👤 Pengurus"; else -> "🖥️ Developer" })
-                                }
+                                OutlinedTextField(value = selectedRole, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().clickable { roleMenu = true }, label = { Text("Role") }, trailingIcon = { IconButton(onClick = { roleMenu = true }) { Icon(Icons.Default.ExpandMore, "Pilih role") } })
                                 DropdownMenu(expanded = roleMenu, onDismissRequest = { roleMenu = false }) {
                                     roles.forEach { r -> DropdownMenuItem(text = { Text(when (r) { "Owner" -> "👑 Owner"; "Pengurus" -> "👤 Pengurus"; else -> "🖥️ Developer" }) }, onClick = { selectedRole = r; roleMenu = false }) }
                                 }
                             }
                         }
-                        Button(enabled = !busy && baseUrl.isNotBlank(), onClick = {
+                        Button(enabled = !busy && baseUrl.isNotBlank() && username.length >= 3 && password.length >= 8 && (isSetup || (displayName.isNotBlank() && password == confirmPassword)), onClick = {
                             scope.launch {
                                 busy = true; message = ""; error = false
                                 try {
@@ -206,11 +208,11 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                                         ownerExists = true
                                         message = "Owner berhasil dibuat di server. Keluar dari Setup untuk login."
                                     } else {
-                                        ControlCenterApi.createAccount(baseUrl, token, username.trim(), password, selectedRole)
+                                        ControlCenterApi.createAccount(baseUrl, token, username.trim(), displayName.trim(), password, selectedRole)
                                         message = "Akun berhasil dibuat di server."
                                         load()
                                     }
-                                    username = ""; password = ""
+                                    username = "user" + kotlin.random.Random.nextInt(1000, 10000); displayName = ""; password = ""; confirmPassword = ""
                                 } catch (e: Exception) { message = e.message ?: "Permintaan gagal."; error = true }
                                 finally { busy = false }
                             }
@@ -243,7 +245,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                     Row(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(13.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Cloud, null, tint = SETUP_ACCENT)
                         Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) { Text(a.username, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(a.role, color = SETUP_MUTED, fontSize = 10.sp) }
+                        Column(Modifier.weight(1f)) { Text(a.displayName.ifBlank { a.username }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(a.username + " • " + a.role, color = SETUP_MUTED, fontSize = 11.sp) }
                         Box {
                             TextButton(onClick = { menu = true }) { Text(if (a.active) "Aktif" else "Nonaktif") }
                             DropdownMenu(menu, { menu = false }) {
