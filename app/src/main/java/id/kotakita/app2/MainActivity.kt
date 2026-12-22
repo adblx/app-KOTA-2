@@ -151,7 +151,7 @@ fun App() {
         "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
@@ -766,7 +766,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     if (bitmap != null) {
      val output = java.io.ByteArrayOutputStream()
      bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, output)
-     onPhotoChanged(Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+     if (demoMode) onPhotoChanged(Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
     }
    }
   }
@@ -807,7 +807,6 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    if (message.isNotBlank()) Text(message, color = if (success) GREEN else Color(0xFFFFA0A0), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
    if (demoMode) Text("Mode Demo: semua perubahan hanya simulasi sementara di layar. Tidak disimpan ke perangkat maupun server.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
   }
-  TextButton2("Kembali") { onBack() }
  }
 }
 
@@ -907,6 +906,6 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    Icon(icon, null, tint = if (active) Color(0xFFD46CFF) else Color(0xFF8F95D2), modifier = Modifier.size(23.dp))
   }
   Spacer(Modifier.height(2.dp))
-  Text(name, color = if (active) Color(0xFFD46CFF) else Color(0xFFA4A8DA), fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+  Text(name, color = if (active) Color(0xFFD46CFF) else Color(0xFFA4A8DA), fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
  }
 }
