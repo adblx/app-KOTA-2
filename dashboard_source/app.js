@@ -141,7 +141,17 @@ const push=Math.max(0,INSET-64*k*.6)/k;
 const hasNav=['home','log','profile','radio','set'].includes(cur);
 st.style.cssText=`width:${s.w}px;height:${H}px;transform:scale(${k});background:${cur=='login'?'#090a22':'linear-gradient(#0a0c22,#090b1e)'}`;
 const nh=['home','log','profile','set'].includes(cur)?100:132,ph=s.h-(hasNav?nh:0)+push;
-st.innerHTML=`<div class="scroll"><div class="page" style="height:${cur=='login'?Math.max(s.h+push,H):ph+(hasNav?nh+2:16)}px"><div style="position:absolute;left:0;right:0;top:${cur=='login'?Math.max(0,(H-s.h)/2):push}px">${s.html()}</div></div></div>${hasNav?nav(s.nav):''}`;
+let pageHtml='';
+try {
+ pageHtml=s.html();
+} catch(err) {
+ console.error('KOTA KITA page render failed:',cur,err);
+ const detail=String(err&&err.message||err).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ pageHtml=cur==='profile'
+  ? '<div style="position:absolute;left:30px;right:30px;top:170px;padding:24px;border:1px solid #a83c5d;border-radius:22px;background:#401a32;color:#fff;font:22px R, sans-serif;white-space:normal"><b>Profil gagal dimuat</b><p style="margin-top:14px;font-size:16px;color:#ffd6df">Kesalahan tampilan: '+detail+'</p><p style="margin-top:12px;font-size:14px;color:#e9b9c5">Kembali ke Dashboard lalu coba buka Profil lagi.</p></div>'
+  : '<div style="padding:24px;color:#fff;font:18px R,sans-serif">Halaman gagal dimuat: '+detail+'</div>';
+}
+st.innerHTML=`<div class="scroll"><div class="page" style="height:${cur=='login'?Math.max(s.h+push,H):ph+(hasNav?nh+2:16)}px"><div style="position:absolute;left:0;right:0;top:${cur=='login'?Math.max(0,(H-s.h)/2):push}px">${pageHtml}</div></div></div>${hasNav?nav(s.nav):''}`;
 if(PREVIEW)st.insertAdjacentHTML('beforeend',`<div style="pointer-events:none">${T(cur=='set'?61:cur=='login'?73:54,cur=='login'?35:cur=='set'?25:22,'9:41',27,{w:700})}<svg class="a" style="${at(s.w-192,cur=='login'?37:25,130,28)}" viewBox="0 0 130 28" fill="#fff"><path d="M2 18h5v8H2zm9-5h5v13h-5zm9-5h5v18h-5zm9-5h5v23h-5z"/><path d="M42 10q16-14 32 0l-4 4q-12-10-24 0zm7 7q9-8 18 0l-9 9z"/><rect x="88" y="6" width="34" height="18" rx="4"/><rect x="123" y="11" width="4" height="8"/></svg></div>`);
 s.after&&s.after()}
 function show(n,back){if(n==cur)return;if(!back&&cur!='login')hist.push(cur);cur=n;render()}
