@@ -166,7 +166,7 @@ fun App() {
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
-       "DemoTest" -> DemoTestScreen { page = "Profil" }
+       "DemoTest" -> SystemTestScreen(connectionUrl, apiToken, role == "Demo") { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
        "AccountSettings" -> AccountSettingsScreen(
         baseUrl = connectionUrl, token = apiToken, username = user,
@@ -939,12 +939,43 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   }
  }
 }
-@Composable fun DemoTestScreen(back: () -> Unit) {
- val systems = listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
+@Composable fun SystemTestScreen(baseUrl: String, token: String, demoMode: Boolean, back: () -> Unit) {
+ val systems = if (demoMode) listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM") else listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing")
  val results = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
  var allResult by remember { mutableStateOf("") }
+ var loading by remember { mutableStateOf("") }
+ val scope = rememberCoroutineScope()
+
+ fun statusLabel(status: String): String = when (status.lowercase()) {
+  "online" -> "ONLINE"
+  "offline" -> "OFFLINE"
+  "reconnecting" -> "MENYAMBUNG ULANG"
+  "starting" -> "MEMULAI"
+  else -> "BELUM DIKETAHUI"
+ }
+
+ suspend fun checkOne(name: String): String {
+  if (demoMode) return "Simulasi berhasil • sistem tetap offline"
+  if (baseUrl.isBlank()) return "Gagal • alamat API belum diatur"
+  if (name == "Koneksi API") {
+   val health = ControlCenterApi.health(baseUrl)
+   return if (health.optString("status") == "online") "ONLINE • API merespons" else "GAGAL • API tidak online"
+  }
+  val response = ControlCenterApi.botStatus(baseUrl, token)
+  val items = response.optJSONArray("bots") ?: return "BELUM DIKETAHUI • data bot kosong"
+  for (i in 0 until items.length()) {
+   val item = items.optJSONObject(i) ?: continue
+   if (item.optString("name") == name) {
+    val status = item.optString("status", "unknown")
+    val detail = item.optString("detail")
+    return statusLabel(status) + if (detail.isNotBlank()) " • " + detail else ""
+   }
+  }
+  return "BELUM DIKETAHUI • bot tidak ditemukan"
+ }
+
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Tes Sistem", "Uji koneksi dan layanan satu per satu", showBrand = false, onBack = back)
+  Header("Tes Sistem", if (demoMode) "Simulasi layanan • Mode Demo" else "Pemeriksaan langsung dari backend", showBrand = false, onBack = back)
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
    systems.forEach { name ->
     Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(17.dp)).border(1.dp, CARD2, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -954,25 +985,50 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
      Spacer(Modifier.width(12.dp))
      Column(Modifier.weight(1f)) {
       Text(name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-      Text(results[name] ?: "Belum diuji • Offline (Demo)", color = if (results.containsKey(name)) GREEN else MUTED, fontSize = 12.sp)
+      Text(results[name] ?: if (demoMode) "Belum diuji • Offline (Demo)" else "Belum diperiksa", color = if (results[name]?.startsWith("ONLINE") == true) GREEN else MUTED, fontSize = 12.sp)
      }
      Spacer(Modifier.width(8.dp))
-     OutlinedButton(onClick = {
-      results[name] = "Simulasi berhasil • sistem tetap offline"
-      allResult = ""
+     OutlinedButton(enabled = loading.isEmpty(), onClick = {
+      scope.launch {
+       loading = name
+       results[name] = try { checkOne(name) } catch (e: Exception) { "GAGAL • " + (e.message ?: "Pemeriksaan gagal") }
+       loading = ""
+       allResult = ""
+      }
      }, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 7.dp), shape = RoundedCornerShape(12.dp)) {
-      Text("Tes", fontSize = 13.sp)
+      if (loading == name) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp) else Text("Tes", fontSize = 13.sp)
      }
     }
    }
-   Button(onClick = {
-    systems.forEach { results[it] = "Simulasi berhasil • sistem tetap offline" }
-    allResult = "Semua tes simulasi selesai. Tidak ada koneksi atau perintah yang dikirim."
+   Button(enabled = loading.isEmpty(), onClick = {
+    scope.launch {
+     loading = "all"
+     if (demoMode) {
+      systems.forEach { results[it] = "Simulasi berhasil • sistem tetap offline" }
+      allResult = "Semua tes simulasi selesai. Tidak ada koneksi atau perintah yang dikirim."
+     } else {
+      results["Koneksi API"] = try { checkOne("Koneksi API") } catch (e: Exception) { "GAGAL • " + (e.message ?: "Pemeriksaan gagal") }
+      val botResult = runCatching { ControlCenterApi.botStatus(baseUrl, token) }
+      if (botResult.isSuccess) {
+       val items = botResult.getOrThrow().optJSONArray("bots")
+       systems.filter { it != "Koneksi API" }.forEach { name ->
+        val item = (0 until (items?.length() ?: 0)).mapNotNull { items?.optJSONObject(it) }.firstOrNull { it.optString("name") == name }
+        results[name] = if (item == null) "BELUM DIKETAHUI • bot tidak ditemukan" else statusLabel(item.optString("status")) + item.optString("detail").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+       }
+       allResult = "Pemeriksaan selesai. Status ditampilkan sesuai respons backend."
+      } else {
+       systems.filter { it != "Koneksi API" }.forEach { results[it] = "GAGAL • " + (botResult.exceptionOrNull()?.message ?: "Status bot tidak dapat diambil") }
+       allResult = "API diperiksa; status bot gagal diambil. Periksa koneksi atau sesi login."
+      }
+     }
+     loading = ""
+    }
    }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
-    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Tes Semua Sistem", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    if (loading == "all") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.PlayArrow, null)
+    Spacer(Modifier.width(8.dp)); Text("Tes Semua Sistem", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
    }
-   if (allResult.isNotBlank()) Text(allResult, color = GREEN, fontSize = 13.sp, lineHeight = 19.sp)
-   Text("Mode Demo hanya mensimulasikan hasil tes. Tidak menghubungkan bot, mengubah konfigurasi server, atau mengirim perintah ke Discord.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
+   if (allResult.isNotBlank()) Text(allResult, color = if (demoMode) GREEN else MUTED, fontSize = 13.sp, lineHeight = 19.sp)
+   Text(if (demoMode) "Mode Demo hanya mensimulasikan hasil tes. Tidak menghubungkan bot, mengubah konfigurasi server, atau mengirim perintah ke Discord." else "Pemeriksaan ini hanya membaca kesehatan API dan status bot dari server. Tidak mengubah konfigurasi atau mengirim perintah ke Discord.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
   }
  }
 }
