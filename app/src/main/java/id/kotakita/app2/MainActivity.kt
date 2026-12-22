@@ -165,7 +165,7 @@ fun App() {
         baseUrl = connectionUrl, token = apiToken, username = user,
         displayName = displayName.ifBlank { user }, currentPhotoBase64 = profilePhotoBase64,
         demoMode = role == "Demo",
-        onSaved = { updatedName, updatedPhoto -> displayName = updatedName; profilePhotoBase64 = updatedPhoto },
+        onSaved = { updatedUsername, updatedPhoto -> user = updatedUsername; displayName = updatedUsername; profilePhotoBase64 = updatedPhoto },
         onBack = { page = "Profil" }
        )
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }, setupPin = if (role == "Setup") SETUP_PIN else "", onSetupToken = { setupToken = it }, demoMode = role == "Demo") { code, message ->
@@ -766,7 +766,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 ) {
  val context = LocalContext.current
  val scope = rememberCoroutineScope()
- var editedName by remember { mutableStateOf(displayName) }
+ var editedName by remember { mutableStateOf(username) }
  var currentPassword by remember { mutableStateOf("") }
  var newPassword by remember { mutableStateOf("") }
  var confirmPassword by remember { mutableStateOf("") }
@@ -815,7 +815,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    }
    OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhoto == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
    Text("Nama Pengguna", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
-   OutlinedTextField(value = editedName, onValueChange = { editedName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan nama pengguna") }, supportingText = { Text("Username login: $username (tidak berubah)") })
+   OutlinedTextField(value = editedName, onValueChange = { editedName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan username") }, supportingText = { Text("3–32 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.") })
    Divider(color = CARD2)
    Text("Ubah Password", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
    OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password lama") }, visualTransformation = PasswordVisualTransformation())
@@ -843,7 +843,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
       try {
        val result = ControlCenterApi.updateProfile(baseUrl, token, editedName.trim(), selectedPhotoBase64, currentPassword, newPassword)
        val account = result.getJSONObject("account")
-       onSaved(account.optString("display_name", editedName), account.optString("profile_photo", currentPhotoBase64))
+       onSaved(account.optString("username", editedName), account.optString("profile_photo", currentPhotoBase64))
        message = "Perubahan profil berhasil disimpan ke server."
        success = true
        currentPassword = ""; newPassword = ""; confirmPassword = ""
