@@ -128,7 +128,9 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestUptime.value }, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
- }, update = { })
+ }, update = { webView ->
+  webView.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
+ })
 }
 
 @Composable
