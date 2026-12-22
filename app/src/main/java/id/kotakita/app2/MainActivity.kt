@@ -830,7 +830,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    }.getOrElse { error -> message=error.message ?: "Foto tidak dapat diproses."; null }
   }
  }
- val photoBitmap = remember(selectedPhoto, currentPhotoBase64) {
+ val photoBitmap = remember(selectedPhoto, selectedPhotoBase64, currentPhotoBase64) {
   selectedPhotoBase64?.takeIf { it.isNotBlank() }?.let { encoded -> runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
    ?: currentPhotoBase64.takeIf { it.isNotBlank() }?.let { encoded ->
     runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
