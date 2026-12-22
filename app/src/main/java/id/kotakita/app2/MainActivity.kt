@@ -107,6 +107,7 @@ fun App() {
  val context = LocalContext.current
  var localDiagnostics by remember { mutableStateOf("") }
  var profilePhotoBase64 by remember { mutableStateOf("") }
+ var displayName by remember { mutableStateOf("") }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
   connectionUrl = prefs.getString("connection_url", "") ?: ""
@@ -118,7 +119,7 @@ fun App() {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it },
     onLogin = { enteredUser, enteredPass ->
      when {
-      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; apiToken = ""; pass = ""; page = "Home"; null }
+      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; displayName = "demo"; profilePhotoBase64 = ""; apiToken = ""; pass = ""; page = "Home"; null }
       enteredUser == "setup" && enteredPass == SETUP_PIN -> {
        val setupAuth = if (connectionUrl.isNotBlank()) runCatching { ControlCenterApi.setupSession(connectionUrl, enteredPass) } else null
        setupToken = setupAuth?.getOrNull()?.optString("token").orEmpty()
@@ -127,7 +128,7 @@ fun App() {
         localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
         prefs.edit().putString("diagnostic_logs", localDiagnostics).apply()
        }
-       role = "Setup"; user = "setup"; apiToken = ""; pass = ""; page = "Setup"; null
+       role = "Setup"; user = "setup"; displayName = "setup"; apiToken = ""; pass = ""; page = "Setup"; null
       }
       connectionUrl.isBlank() -> "Backend belum diatur. Masuk ke Setup lalu atur Sambungan Aplikasi."
       else -> try {
@@ -136,6 +137,8 @@ fun App() {
        apiToken = response.getString("token")
        role = account.getString("role")
        user = account.getString("username")
+       displayName = account.optString("display_name").ifBlank { user }
+       profilePhotoBase64 = account.optString("profile_photo")
        pass = ""
        page = "Home"
        null
@@ -151,14 +154,20 @@ fun App() {
         "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
        "DemoTest" -> DemoTestScreen { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
-       "AccountSettings" -> AccountSettingsScreen(user, role == "Demo", onPhotoChanged = { profilePhotoBase64 = it }, onBack = { page = "Profil" })
+       "AccountSettings" -> AccountSettingsScreen(
+        baseUrl = connectionUrl, token = apiToken, username = user,
+        displayName = displayName.ifBlank { user }, currentPhotoBase64 = profilePhotoBase64,
+        demoMode = role == "Demo",
+        onSaved = { updatedName, updatedPhoto -> displayName = updatedName; profilePhotoBase64 = updatedPhoto },
+        onBack = { page = "Profil" }
+       )
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }, setupPin = if (role == "Setup") SETUP_PIN else "", onSetupToken = { setupToken = it }, demoMode = role == "Demo") { code, message ->
         val entry = "${java.time.LocalDateTime.now()} • ERROR • $code • $message"
         localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
@@ -750,29 +759,52 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 
 
-@Composable fun AccountSettingsScreen(username: String, demoMode: Boolean, onPhotoChanged: (String) -> Unit, onBack: () -> Unit) {
+@Composable fun AccountSettingsScreen(
+ baseUrl: String, token: String, username: String, displayName: String,
+ currentPhotoBase64: String, demoMode: Boolean,
+ onSaved: (String, String) -> Unit, onBack: () -> Unit
+) {
  val context = LocalContext.current
- var displayName by remember { mutableStateOf(username) }
+ val scope = rememberCoroutineScope()
+ var editedName by remember { mutableStateOf(displayName) }
+ var currentPassword by remember { mutableStateOf("") }
  var newPassword by remember { mutableStateOf("") }
  var confirmPassword by remember { mutableStateOf("") }
  var selectedPhoto by remember { mutableStateOf<android.net.Uri?>(null) }
+ var selectedPhotoBase64 by remember { mutableStateOf<String?>(null) }
  var message by remember { mutableStateOf("") }
  var success by remember { mutableStateOf(false) }
+ var saving by remember { mutableStateOf(false) }
  val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
   if (uri != null) {
-   selectedPhoto = uri; message = ""
-   runCatching {
-    val bitmap = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
-    if (bitmap != null) {
+   selectedPhoto = uri
+   message = ""
+   selectedPhotoBase64 = runCatching {
+    val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+        ?: error("Foto tidak dapat dibaca.")
+    val ratio = minOf(1f, 512f / maxOf(source.width, source.height).toFloat())
+    val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true) else source
+    var quality = 82
+    var bytes: ByteArray
+    do {
      val output = java.io.ByteArrayOutputStream()
-     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, output)
-     if (demoMode) onPhotoChanged(Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
-    }
+     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, output)
+     bytes = output.toByteArray()
+     quality -= 8
+    } while (bytes.size > 450_000 && quality >= 50)
+    require(bytes.size <= 512_000) { "Ukuran foto terlalu besar. Pilih foto lain." }
+    Base64.encodeToString(bytes, Base64.NO_WRAP)
+   }.getOrElse { error ->
+    message = error.message ?: "Foto tidak dapat diproses."
+    null
    }
   }
  }
- val photoBitmap = remember(selectedPhoto) {
+ val photoBitmap = remember(selectedPhoto, currentPhotoBase64) {
   selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+   ?: currentPhotoBase64.takeIf { it.isNotBlank() }?.let { encoded ->
+    runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+   }
  }
  Column(Modifier.fillMaxSize().background(BG)) {
   Header("Pengaturan Akun", "Ubah informasi dan keamanan akun", showBrand = false, onBack = onBack)
@@ -783,27 +815,49 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    }
    OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhoto == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
    Text("Nama Pengguna", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
-   OutlinedTextField(value = displayName, onValueChange = { displayName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan nama pengguna") })
+   OutlinedTextField(value = editedName, onValueChange = { editedName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan nama pengguna") }, supportingText = { Text("Username login: $username (tidak berubah)") })
    Divider(color = CARD2)
    Text("Ubah Password", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
+   OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password lama") }, visualTransformation = PasswordVisualTransformation())
    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password baru") }, visualTransformation = PasswordVisualTransformation())
    OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Konfirmasi password baru") }, visualTransformation = PasswordVisualTransformation())
-   Text("Kosongkan kedua kolom password jika tidak ingin mencoba perubahan password.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-   Button(onClick = {
+   Text("Isi ketiga kolom password untuk mengganti password. Password lama wajib diverifikasi.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+   Button(enabled = !saving, onClick = {
     when {
-     displayName.isBlank() -> { message = "Nama akun tidak boleh kosong."; success = false }
-     (newPassword.isNotBlank() || confirmPassword.isNotBlank()) && newPassword.length < 8 -> { message = "Password baru minimal 8 karakter."; success = false }
+     editedName.isBlank() -> { message = "Nama pengguna tidak boleh kosong."; success = false }
+     (currentPassword.isNotBlank() || newPassword.isNotBlank() || confirmPassword.isNotBlank()) &&
+       (currentPassword.isBlank() || newPassword.length < 8 || confirmPassword.isBlank()) -> { message = "Isi password lama, password baru minimal 8 karakter, dan konfirmasinya."; success = false }
      newPassword != confirmPassword -> { message = "Konfirmasi password tidak sama."; success = false }
-     !demoMode -> { message = "Backend belum menyediakan endpoint perubahan profil dan password. Tidak ada perubahan yang dikirim."; success = false }
-     else -> {
-      message = "SIMULASI BERHASIL • Perubahan nama, foto, dan password hanya dicoba. Tidak ada data yang disimpan; akun Demo tetap seperti semula."
+     demoMode -> {
+      message = "SIMULASI BERHASIL • Perubahan hanya dicoba. Tidak ada data yang disimpan; akun Demo tetap seperti semula."
       success = true
-      displayName = username
+      editedName = displayName
       selectedPhoto = null
-      newPassword = ""; confirmPassword = ""
+      selectedPhotoBase64 = null
+      currentPassword = ""; newPassword = ""; confirmPassword = ""
+     }
+     token.isBlank() || baseUrl.isBlank() -> { message = "Sesi akun tidak tersedia. Silakan login ulang."; success = false }
+     else -> scope.launch {
+      saving = true
+      message = ""
+      try {
+       val result = ControlCenterApi.updateProfile(baseUrl, token, editedName.trim(), selectedPhotoBase64, currentPassword, newPassword)
+       val account = result.getJSONObject("account")
+       onSaved(account.optString("display_name", editedName), account.optString("profile_photo", currentPhotoBase64))
+       message = "Perubahan profil berhasil disimpan ke server."
+       success = true
+       currentPassword = ""; newPassword = ""; confirmPassword = ""
+       selectedPhoto = null; selectedPhotoBase64 = null
+      } catch (e: Exception) {
+       message = e.message ?: "Gagal menyimpan perubahan profil."
+       success = false
+      } finally { saving = false }
      }
     }
-   }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(8.dp)); Text("Simpan Perubahan") }
+   }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+    if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Save, null)
+    Spacer(Modifier.width(8.dp)); Text(if (saving) "Menyimpan..." else "Simpan Perubahan")
+   }
    if (message.isNotBlank()) Text(message, color = if (success) GREEN else Color(0xFFFFA0A0), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
    if (demoMode) Text("Mode Demo: semua perubahan hanya simulasi sementara di layar. Tidak disimpan ke perangkat maupun server.", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
   }
