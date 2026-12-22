@@ -55,7 +55,7 @@ private val PURPLE = Color(0xFF8C78FF)
 private val MUTED = Color(0xFF94A2BA)
 private val GREEN = Color(0xFF45D9A0)
 private const val SETUP_PIN = "2709"
-private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
+private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing")
 private val LocalReadOnly = compositionLocalOf { false }
 
 class MainActivity : ComponentActivity() {
@@ -149,15 +149,16 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" })
-       "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" })
-        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-       "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" })
+       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
+       "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
+        "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
+       "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
+       "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
-       "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
+       "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
        "DemoTest" -> DemoTestScreen { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
@@ -185,7 +186,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
@@ -864,6 +865,74 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
+private data class BotRuntimeItem(val key: String, val name: String, val status: String, val detail: String, val discordUserId: String?)
+
+@Composable fun BotMonitorScreen(baseUrl: String, token: String, demoMode: Boolean, back: () -> Unit) {
+ var backendState by remember { mutableStateOf("Belum diuji") }
+ var backendDetail by remember { mutableStateOf("Tes koneksi backend untuk memulai.") }
+ var botItems by remember { mutableStateOf(emptyList<BotRuntimeItem>()) }
+ var botError by remember { mutableStateOf("") }
+ var loading by remember { mutableStateOf(false) }
+ val scope = rememberCoroutineScope()
+ suspend fun refreshStatus() {
+  if (demoMode) { backendState = "Mode Demo"; backendDetail = "Tidak ada koneksi ke server atau Discord."; botItems = emptyList(); botError = "Mode Demo tidak mengambil status bot asli."; return }
+  loading = true
+  try {
+   val health = ControlCenterApi.health(baseUrl)
+   backendState = "Terhubung"
+   backendDetail = health.optString("service", "Control Center API") + " • " + health.optString("status", "online")
+  } catch (e: Exception) {
+   backendState = "Tidak terhubung"
+   backendDetail = e.message ?: "Backend tidak dapat dijangkau."
+   botItems = emptyList()
+   botError = "Status bot tidak tersedia karena backend gagal dihubungi."
+   loading = false
+   return
+  }
+  try {
+   if (token.isBlank()) throw IllegalStateException("Sesi login tidak tersedia. Silakan login ulang.")
+   val response = ControlCenterApi.botStatus(baseUrl, token)
+   val array = response.optJSONArray("bots") ?: org.json.JSONArray()
+   botItems = (0 until array.length()).mapNotNull { index ->
+    val item = array.optJSONObject(index) ?: return@mapNotNull null
+    BotRuntimeItem(item.optString("key"), item.optString("name"), item.optString("status", "unknown"), item.optString("detail"), item.optString("discord_user_id").takeIf { it.isNotBlank() })
+   }
+   botError = if (botItems.isEmpty()) "Backend belum mengirim data status bot." else ""
+  } catch (e: Exception) {
+   botItems = emptyList()
+   botError = e.message ?: "Gagal membaca status bot."
+  } finally { loading = false }
+ }
+ LaunchedEffect(baseUrl, token, demoMode) {
+  while (true) { refreshStatus(); kotlinx.coroutines.delay(15000) }
+ }
+ Column(Modifier.fillMaxSize().background(BG)) {
+  Header("Monitoring Sistem", "Status backend dan koneksi empat bot utama", showBrand = false, onBack = back)
+  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(18.dp)).border(1.dp, CARD2, RoundedCornerShape(18.dp)).padding(16.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Cloud, null, tint = CYAN); Spacer(Modifier.width(10.dp)); Text("Jaringan Backend", fontWeight = FontWeight.Bold, fontSize = 16.sp); Spacer(Modifier.weight(1f)); Text(backendState, color = if (backendState == "Terhubung") GREEN else MUTED, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+    Spacer(Modifier.height(8.dp)); Text(backendDetail, color = MUTED, fontSize = 12.sp)
+   }
+   Row(verticalAlignment = Alignment.CenterVertically) { Text("Koneksi Bot Discord", fontSize = 17.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.weight(1f)); Text("4 bot utama", color = MUTED, fontSize = 11.sp) }
+   if (botItems.isEmpty()) {
+    Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(16.dp)) { Text(if (demoMode) "Mode Demo" else "Status belum tersedia", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(5.dp)); Text(botError.ifBlank { "Menunggu hasil pemeriksaan..." }, color = MUTED, fontSize = 12.sp) }
+   } else {
+    botItems.forEach { item ->
+     val color = when (item.status) { "online" -> GREEN; "connecting", "starting", "reconnecting" -> CYAN; "offline" -> Color(0xFFFF9A9A); else -> MUTED }
+     val label = when (item.status) { "online" -> "Aktif • Terhubung"; "connecting", "starting" -> "Menghubungkan"; "reconnecting" -> "Menyambung ulang"; "offline" -> "Tidak aktif"; else -> "Belum diketahui" }
+     Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).border(1.dp, CARD2, RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.size(40.dp).background(color.copy(alpha = .14f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, null, tint = color) }
+      Spacer(Modifier.width(11.dp))
+      Column(Modifier.weight(1f)) { Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(label, color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp); if (item.detail.isNotBlank()) Text(item.detail, color = MUTED, fontSize = 10.sp) }
+     }
+    }
+   }
+   if (botError.isNotBlank() && botItems.isNotEmpty()) Text(botError, color = Color(0xFFFF9A9A), fontSize = 11.sp)
+   Button(enabled = !loading && baseUrl.isNotBlank(), onClick = { scope.launch { refreshStatus() } }, modifier = Modifier.fillMaxWidth().height(50.dp)) { if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Tes Ulang Jaringan") }
+   Text("Status bot berasal dari supervisor Discord di server. APK hanya membaca status; tidak menyimpan token bot dan tidak mengirim perintah pengaturan.", color = MUTED, fontSize = 11.sp, lineHeight = 16.sp)
+  }
+ }
+}
 @Composable fun DemoTestScreen(back: () -> Unit) {
  val systems = listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
  val results = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }

@@ -55,6 +55,7 @@ object ControlCenterApi {
                 .put("endpoint", endpoint).put("level", "error"), token)
 
     suspend fun health(baseUrl: String) = request(baseUrl, "/api/v1/health")
+    suspend fun botStatus(baseUrl: String, token: String) = request(baseUrl, "/api/v1/bots/status", token = token)
     suspend fun setupStatus(baseUrl: String) = request(baseUrl, "/api/v1/setup/status")
     suspend fun bootstrap(baseUrl: String, pin: String, username: String, password: String): JSONObject =
         request(baseUrl, "/api/v1/setup/bootstrap", "POST", JSONObject().put("setup_pin", pin).put("username", username).put("password", password))

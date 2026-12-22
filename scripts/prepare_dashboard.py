@@ -66,10 +66,11 @@ elif source.count(new_listener) != 1 and source.count(bridged_listener) != 1 and
     raise SystemExit("APK 2 navigation listener is missing or ambiguous")
 
 old_bot = "bot(i){if(+i==4)return show('radio');bot=+i;show('set')},"
-new_bot = "bot(i){if(window.KotaNative){window.KotaNative.selectBot(+i);return}if(+i==4)return show('radio');bot=+i;show('set')},"
-if source.count(old_bot) != 1:
+monitor_bot = "bot(i){if(window.KotaNative){window.KotaNative.navigate('monitor');return}bot=+i;show('set')},"
+if source.count(old_bot) == 1:
+    source = source.replace(old_bot, monitor_bot)
+elif source.count(monitor_bot) != 1:
     raise SystemExit("Could not uniquely locate APK 2 bot-card action")
-source = source.replace(old_bot, new_bot)
 
 js_path.write_text(source, encoding="utf-8")
 subprocess.run(["node", "--check", str(js_path)], check=True)
