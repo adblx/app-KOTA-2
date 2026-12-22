@@ -844,6 +844,15 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     else Icon(Icons.Default.Person, null, tint = MUTED, modifier = Modifier.size(54.dp))
    }
    OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhoto == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
+   if (selectedPhoto != null) {
+    Text("Sesuaikan foto", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
+    Text("Perbesar / perkecil", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..3f)
+    Text("Geser posisi horizontal", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f)
+    Text("Geser posisi vertikal", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f)
+   }
    Text("Nama Pengguna", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
    OutlinedTextField(value = editedName, onValueChange = { editedName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan username") }, supportingText = { Text("3–32 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.") })
    Divider(color = CARD2)
