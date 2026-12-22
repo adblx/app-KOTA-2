@@ -81,7 +81,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
- @JavascriptInterface fun profileUsername(): String = username.ifBlank { "pengguna" }
+ @JavascriptInterface fun profileUsername(): String = username.trim().removePrefix("@").ifBlank { "pengguna" }
  @JavascriptInterface fun systemStatus(): String = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_status", "Belum diperiksa") ?: "Belum diperiksa"
  @JavascriptInterface fun systemUpdatedAt(): String {
   val value = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_updated_at", "") ?: ""
