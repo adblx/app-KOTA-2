@@ -105,15 +105,14 @@ profile:{w:766,h:1050,nav:'profile',html(){let h=I('back',33,76,46,'#cfd1ff',act
 +C(61,339,106,106,'border-radius:50%;background:#20254a;border:2px solid #d8d9ff55')
 +I('person',87,365,54,'#f5f4ff')
 +[['idc','ID Pengguna','Belum tersedia',315],['role','Role',window.KotaNative?window.KotaNative.profileRole():'Pengguna',385],['date','Bergabung Sejak','Belum tersedia',455]].forEach((r,i)=>{h+=T(205,r[3],r[1],23,{col:'#b4b7e0',w:500})+T(420,r[3],r[2],23,{s:'width:280px;text-align:right',w:500});if(i<2)h+=`<div class="a" style="${at(205,r[3]+39,495,1)}background:#2b3058"></div>`});
-+T(205,480,'Informasi Akun',17,{col:'#8f95d2'})
-+T(37,535,'Menu Akun',25,{w:700});
-+(()=>{const isOwner=window.KotaNative&&window.KotaNative.profileRole()==='Owner';const isDemo=window.KotaNative&&window.KotaNative.profileRole()==='Demo';
+h+=T(37,535,'Menu Akun',25,{w:700});
+(()=>{const isOwner=window.KotaNative&&window.KotaNative.profileRole()==='Owner';const isDemo=window.KotaNative&&window.KotaNative.profileRole()==='Demo';
 +const rows=isDemo?[['chart','Tes Sistem','test'],['gear','Pengaturan API','api'],['user','Buat Akun','create'],['doc','Pengaturan Akun','acc'],['bell','Notifikasi','notif']]:isOwner?[['users','Manajemen Pengguna','manageusers'],['doc','Pengaturan Akun','acc'],['bell','Notifikasi','notif'],['info','Tentang Aplikasi','about']]:[['doc','Pengaturan Akun','acc'],['bell','Notifikasi','notif'],['info','Tentang Aplikasi','about']];
 +const y0=575,cardH=rows.length*68+8;h+=C(27,570,711,cardH,'border-radius:28px;background:linear-gradient(145deg,#191c3d,#11142e);border-color:#2b3058');
 +rows.forEach((r,i)=>{const y=y0+i*68;h+=`<div class="a tap" ${act(r[2])} style="${at(35,y,695,65)}${i?'border-top:1px solid #2b3058':''}"></div><div style="pointer-events:none">`+I(r[0],57,y+15,34,'#dfe1ff')+T(119,y+17,r[1],25,{w:500})+I('right',680,y+16,30,'#aeb2f0','',2.600)+`</div>`});
 +const logoutY=570+cardH+17;h+=C(27,logoutY,711,68,'border-radius:22px;background:linear-gradient(100deg,#76263f,#401a32);border-color:#a83c5d',act('logout'))+I('logout',61,logoutY+17,34,'#ff9bad')+T(119,logoutY+17,'Keluar',26,{w:700,col:'#fff'});
 +})()
-+return h}},
+return h}},
 
 radio:{w:764,h:916,nav:'profile',html(){let h=I('back',36,75,46,'#cfd1ff',act('back'),2.800)+T(144,68,'Kontrol Radio',33,{w:700})+I('eq',676,77,46,'#8c5cff',act('detail'))
 +C(22,129,721,152,'border-radius:30px;border-color:#1c2048')+IMG('radio.png',55,151,114,114)+T(199,168,'Kota FM <span style="font-size:31px;font-weight:500">#4754</span>',37,{w:700})+T(199,224,'Radio Komunitas KOTA KITA',25,{col:'#c9ccf2'})
