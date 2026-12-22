@@ -183,7 +183,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
             item {
                 Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (isSetup) "Bootstrap Owner" else "Buat Akun Pengguna", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(if (isSetup) "Owner pertama hanya dapat dibuat satu kali." else "ID dibuat otomatis oleh server. Pilih role akun.", color = SETUP_MUTED, fontSize = 11.sp)
+                    Text(if (isSetup) "Owner pertama hanya dapat dibuat satu kali." else "Username dilengkapi empat angka acak. Isi nama pengguna, password, dan role.", color = SETUP_MUTED, fontSize = 11.sp)
                     if (isSetup && ownerExists) {
                         Text("Owner pertama sudah dibuat. Keluar dari Setup lalu login dengan akun Owner.", color = Color(0xFF45D9A0), fontSize = 12.sp)
                     } else {
