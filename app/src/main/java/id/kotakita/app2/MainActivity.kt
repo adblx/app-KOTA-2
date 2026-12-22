@@ -872,7 +872,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    }
    Button(enabled = displayName.isNotBlank() && password.length >= 8 && password == confirmPassword, onClick = {
     result = "SIMULASI BERHASIL • Akun '$username' ($displayName) dengan role $roleChoice hanya contoh. Tidak dikirim ke server."
-    usernameSuffix = kotlin.random.nextInt(1000, 10000).toString()
+    usernameSuffix = kotlin.random.Random.nextInt(1000, 10000).toString()
     displayName = ""; password = ""; confirmPassword = ""
    }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
     Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Buat Akun Demo")
