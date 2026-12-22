@@ -800,33 +800,38 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var message by remember { mutableStateOf("") }
  var success by remember { mutableStateOf(false) }
  var saving by remember { mutableStateOf(false) }
+ var cropZoom by remember { mutableFloatStateOf(1f) }
+ var cropX by remember { mutableFloatStateOf(0f) }
+ var cropY by remember { mutableFloatStateOf(0f) }
  val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+  if (uri != null) { selectedPhoto = uri; selectedPhotoBase64 = null; cropZoom = 1f; cropX = 0f; cropY = 0f; message = "" }
+ }
+ LaunchedEffect(selectedPhoto, cropZoom, cropX, cropY) {
+  val uri = selectedPhoto
   if (uri != null) {
-   selectedPhoto = uri
-   message = ""
    selectedPhotoBase64 = runCatching {
-    val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
-        ?: error("Foto tidak dapat dibaca.")
-    val ratio = minOf(1f, 512f / maxOf(source.width, source.height).toFloat())
-    val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true) else source
-    var quality = 82
-    var bytes: ByteArray
-    do {
-     val output = java.io.ByteArrayOutputStream()
-     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, output)
-     bytes = output.toByteArray()
-     quality -= 8
-    } while (bytes.size > 450_000 && quality >= 50)
-    require(bytes.size <= 512_000) { "Ukuran foto terlalu besar. Pilih foto lain." }
-    Base64.encodeToString(bytes, Base64.NO_WRAP)
-   }.getOrElse { error ->
-    message = error.message ?: "Foto tidak dapat diproses."
-    null
-   }
+    val input = context.contentResolver.openInputStream(uri) ?: error("Foto tidak dapat dibaca.")
+    val orientation = input.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL) }
+    val decoded = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: error("Foto tidak dapat dibaca.")
+    val matrix = android.graphics.Matrix().apply {
+     when (orientation) { android.media.ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f); android.media.ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f); android.media.ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f); android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f,1f); android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f,-1f) }
+    }
+    val upright = if (orientation != android.media.ExifInterface.ORIENTATION_NORMAL && orientation != android.media.ExifInterface.ORIENTATION_UNDEFINED) android.graphics.Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true) else decoded
+    val side = (minOf(upright.width,upright.height) / cropZoom).toInt().coerceAtLeast(1)
+    val maxX = (upright.width-side).coerceAtLeast(0); val maxY = (upright.height-side).coerceAtLeast(0)
+    val left = ((maxX/2f) + cropX*maxX/2f).toInt().coerceIn(0,maxX); val top = ((maxY/2f) + cropY*maxY/2f).toInt().coerceIn(0,maxY)
+    val square = android.graphics.Bitmap.createBitmap(upright,left,top,side,side)
+    val ratio = minOf(1f,512f/side.toFloat())
+    val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(square,(side*ratio).toInt().coerceAtLeast(1),(side*ratio).toInt().coerceAtLeast(1),true) else square
+    var quality = 82; var bytes: ByteArray
+    do { val output = java.io.ByteArrayOutputStream(); bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,output); bytes=output.toByteArray(); quality-=8 } while(bytes.size>450_000 && quality>=50)
+    require(bytes.size<=512_000) { "Ukuran foto terlalu besar. Pilih foto lain." }
+    Base64.encodeToString(bytes,Base64.NO_WRAP)
+   }.getOrElse { error -> message=error.message ?: "Foto tidak dapat diproses."; null }
   }
  }
  val photoBitmap = remember(selectedPhoto, currentPhotoBase64) {
-  selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+  selectedPhotoBase64?.takeIf { it.isNotBlank() }?.let { encoded -> runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
    ?: currentPhotoBase64.takeIf { it.isNotBlank() }?.let { encoded ->
     runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
    }
