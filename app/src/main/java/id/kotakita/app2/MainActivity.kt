@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -65,10 +66,43 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val logoutAction: () -> Unit) {
+private fun formatDashboardUptime(totalSeconds: Long): String {
+ val days = totalSeconds / 86400
+ val hours = (totalSeconds % 86400) / 3600
+ val minutes = (totalSeconds % 3600) / 60
+ return when {
+  days > 0 -> days.toString() + " hari " + hours + " jam"
+  hours > 0 -> hours.toString() + " jam " + minutes + " menit"
+  else -> minutes.toString() + " menit"
+ }
+}
+
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardUptimeValue: () -> String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
+ @JavascriptInterface fun profileUsername(): String = username.trim().removePrefix("@").ifBlank { "pengguna" }
+ @JavascriptInterface fun systemStatus(): String = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_status", "Belum diperiksa") ?: "Belum diperiksa"
+ @JavascriptInterface fun systemUpdatedAt(): String {
+  val value = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_updated_at", "") ?: ""
+  if (value.isBlank()) return "Belum ada hasil tes"
+  val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+  if (value.matches(Regex("\\d{2}-\\d{2}"))) return value + "-" + year
+  if (value.matches(Regex("\\d{2}-\\d{2} \\d{2}:\\d{2}"))) return value.substring(0, 5) + "-" + year
+  return value
+ }
+ @JavascriptInterface fun botStatus(index: Int): String = dashboardBotStatuses().getOrNull(index)
+  ?: webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("bot_status_$index", "Belum dicek") ?: "Belum dicek"
+ @JavascriptInterface fun botStatusCount(status: String): Int {
+  val values = dashboardBotStatuses()
+  return when (status.lowercase()) {
+   "all" -> values.size
+   "online" -> values.count { it.equals("online", true) }
+   "offline" -> values.count { it.equals("offline", true) }
+   else -> 0
+  }
+ }
+ @JavascriptInterface fun dashboardUptime(): String = dashboardUptimeValue()
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
  @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
  @JavascriptInterface fun profileId(): String = accountId
@@ -77,7 +111,10 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+ // The WebView bridge survives recompositions, so expose the latest values through state providers.
+ val latestBotStatuses = androidx.compose.runtime.rememberUpdatedState(dashboardBotStatuses)
+ val latestUptime = androidx.compose.runtime.rememberUpdatedState(dashboardUptime)
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -87,11 +124,18 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    settings.allowContentAccess = false
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
-   webViewClient = WebViewClient()
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, logout), "KotaNative")
+   webViewClient = object : WebViewClient() {
+    override fun onPageFinished(view: WebView, url: String) {
+     super.onPageFinished(view, url)
+     view.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
+    }
+   }
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestUptime.value }, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
- }, update = { })
+ }, update = { webView ->
+  webView.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
+ })
 }
 
 @Composable
@@ -112,10 +156,35 @@ fun App() {
  var accountId by remember { mutableStateOf("") }
  var createdAt by remember { mutableStateOf("") }
  var displayName by remember { mutableStateOf("") }
+ var dashboardBotStatuses by remember { mutableStateOf(emptyList<String>()) }
+ var dashboardUptime by remember { mutableStateOf("—") }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
   connectionUrl = prefs.getString("connection_url", "") ?: ""
   localDiagnostics = prefs.getString("diagnostic_logs", "") ?: ""
+ }
+ LaunchedEffect(page, connectionUrl, apiToken, role) {
+  if (page != "Home" || role == "Demo" || connectionUrl.isBlank() || apiToken.isBlank()) {
+   dashboardBotStatuses = emptyList()
+   dashboardUptime = "—"
+   return@LaunchedEffect
+  }
+  while (true) {
+   runCatching {
+    val response = ControlCenterApi.botStatus(connectionUrl, apiToken)
+    val array = response.optJSONArray("bots") ?: org.json.JSONArray()
+    val byName = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+     .associate { it.optString("name") to it.optString("status", "unknown").lowercase() }
+    dashboardBotStatuses = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing")
+     .map { byName[it] ?: "unknown" }
+    val seconds = response.optLong("uptime_seconds", -1L)
+    dashboardUptime = if (seconds < 0) "—" else formatDashboardUptime(seconds)
+   }.onFailure {
+    dashboardBotStatuses = emptyList()
+    dashboardUptime = "—"
+   }
+   kotlinx.coroutines.delay(15000)
+  }
  }
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
@@ -155,14 +224,14 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
+       "Home" -> DashboardWebView(dashboardBotStatuses = dashboardBotStatuses, dashboardUptime = dashboardUptime, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Notifikasi"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
        "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
-       "Notifikasi" -> Notifications()
+       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, profileUsername = user, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "notif" -> "Notifikasi"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
+       "Notifikasi" -> Notifications(connectionUrl, apiToken)
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
@@ -657,17 +726,31 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  } }
 }
 
-@Composable fun Notifications() {
+@Composable fun Notifications(baseUrl: String, token: String) {
+ var logs by remember { mutableStateOf(emptyList<org.json.JSONObject>()) }
+ var loading by remember { mutableStateOf(true) }
+ var error by remember { mutableStateOf("") }
+ val scope = rememberCoroutineScope()
+ suspend fun refresh() {
+  loading = true; error = ""
+  try {
+   require(baseUrl.isNotBlank() && token.isNotBlank()) { "Sesi backend tidak tersedia. Silakan login ulang." }
+   val response = ControlCenterApi.notifications(baseUrl, token)
+   val array = response.optJSONArray("notifications") ?: org.json.JSONArray()
+   logs = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+  } catch (e: Exception) { error = e.message ?: "Notifikasi server tidak dapat dimuat." }
+  finally { loading = false }
+ }
+ LaunchedEffect(baseUrl, token) { refresh() }
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
-  item { Header("Notifikasi", "Pemberitahuan dan aktivitas seluruh bot") }
-  item {
-   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-    Activity("Pak Camat berhasil online", "Hari ini • 09:42", Icons.Default.CheckCircle, GREEN)
-    Activity("Pesan welcome diperbarui", "Hari ini • 09:20", Icons.Default.Edit, CYAN)
-    Activity("Kota FM mulai streaming", "Hari ini • 08:55", Icons.Default.Radio, PURPLE)
-    Activity("AI Manager kehilangan koneksi", "Hari ini • 08:31", Icons.Default.Warning, Color(0xFFFFB45C))
-    Activity("Pak Polisi berhasil online", "Hari ini • 08:10", Icons.Default.CheckCircle, GREEN)
-   }
+  item { Header("Notifikasi", "Aktivitas teknis yang tercatat di server") }
+  item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else "${logs.size} aktivitas server", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
+  if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
+  if (!loading && error.isBlank() && logs.isEmpty()) item { Text("Tidak ada notifikasi.", color = MUTED, modifier = Modifier.padding(17.dp)) }
+  items(logs.size) { index ->
+   val row = logs[index]; val title = row.optString("message", row.optString("operation", "Aktivitas server")); val date = row.optString("created_at", "Waktu tidak tersedia"); val level = row.optString("level", "info").lowercase()
+   val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
+   Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (level == "error") Icons.Default.Error else Icons.Default.Notifications, null, tint = tint); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text("$date • ${row.optString("source", "server")}", color = MUTED, fontSize = 10.sp) } }
   }
  }
 }
@@ -782,33 +865,38 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var message by remember { mutableStateOf("") }
  var success by remember { mutableStateOf(false) }
  var saving by remember { mutableStateOf(false) }
+ var cropZoom by remember { mutableFloatStateOf(1f) }
+ var cropX by remember { mutableFloatStateOf(0f) }
+ var cropY by remember { mutableFloatStateOf(0f) }
  val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+  if (uri != null) { selectedPhoto = uri; selectedPhotoBase64 = null; cropZoom = 1f; cropX = 0f; cropY = 0f; message = "" }
+ }
+ LaunchedEffect(selectedPhoto, cropZoom, cropX, cropY) {
+  val uri = selectedPhoto
   if (uri != null) {
-   selectedPhoto = uri
-   message = ""
    selectedPhotoBase64 = runCatching {
-    val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
-        ?: error("Foto tidak dapat dibaca.")
-    val ratio = minOf(1f, 512f / maxOf(source.width, source.height).toFloat())
-    val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true) else source
-    var quality = 82
-    var bytes: ByteArray
-    do {
-     val output = java.io.ByteArrayOutputStream()
-     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, output)
-     bytes = output.toByteArray()
-     quality -= 8
-    } while (bytes.size > 450_000 && quality >= 50)
-    require(bytes.size <= 512_000) { "Ukuran foto terlalu besar. Pilih foto lain." }
-    Base64.encodeToString(bytes, Base64.NO_WRAP)
-   }.getOrElse { error ->
-    message = error.message ?: "Foto tidak dapat diproses."
-    null
-   }
+    val input = context.contentResolver.openInputStream(uri) ?: error("Foto tidak dapat dibaca.")
+    val orientation = input.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL) }
+    val decoded = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: error("Foto tidak dapat dibaca.")
+    val matrix = android.graphics.Matrix().apply {
+     when (orientation) { android.media.ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f); android.media.ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f); android.media.ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f); android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f,1f); android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f,-1f) }
+    }
+    val upright = if (orientation != android.media.ExifInterface.ORIENTATION_NORMAL && orientation != android.media.ExifInterface.ORIENTATION_UNDEFINED) android.graphics.Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true) else decoded
+    val side = (minOf(upright.width,upright.height) / cropZoom).toInt().coerceAtLeast(1)
+    val maxX = (upright.width-side).coerceAtLeast(0); val maxY = (upright.height-side).coerceAtLeast(0)
+    val left = ((maxX/2f) + cropX*maxX/2f).toInt().coerceIn(0,maxX); val top = ((maxY/2f) + cropY*maxY/2f).toInt().coerceIn(0,maxY)
+    val square = android.graphics.Bitmap.createBitmap(upright,left,top,side,side)
+    val ratio = minOf(1f,512f/side.toFloat())
+    val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(square,(side*ratio).toInt().coerceAtLeast(1),(side*ratio).toInt().coerceAtLeast(1),true) else square
+    var quality = 82; var bytes: ByteArray
+    do { val output = java.io.ByteArrayOutputStream(); bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,output); bytes=output.toByteArray(); quality-=8 } while(bytes.size>450_000 && quality>=50)
+    require(bytes.size<=512_000) { "Ukuran foto terlalu besar. Pilih foto lain." }
+    Base64.encodeToString(bytes,Base64.NO_WRAP)
+   }.getOrElse { error -> message=error.message ?: "Foto tidak dapat diproses."; null }
   }
  }
- val photoBitmap = remember(selectedPhoto, currentPhotoBase64) {
-  selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+ val photoBitmap = remember(selectedPhoto, selectedPhotoBase64, currentPhotoBase64) {
+  selectedPhotoBase64?.takeIf { it.isNotBlank() }?.let { encoded -> runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
    ?: currentPhotoBase64.takeIf { it.isNotBlank() }?.let { encoded ->
     runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
    }
@@ -821,6 +909,15 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     else Icon(Icons.Default.Person, null, tint = MUTED, modifier = Modifier.size(54.dp))
    }
    OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhoto == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
+   if (selectedPhoto != null) {
+    Text("Sesuaikan foto", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
+    Text("Perbesar / perkecil", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..3f)
+    Text("Geser posisi horizontal", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f)
+    Text("Geser posisi vertikal", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f)
+   }
    Text("Nama Pengguna", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
    OutlinedTextField(value = editedName, onValueChange = { editedName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan username") }, supportingText = { Text("3–32 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.") })
    Divider(color = CARD2)
@@ -945,6 +1042,14 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  var allResult by remember { mutableStateOf("") }
  var loading by remember { mutableStateOf("") }
  val scope = rememberCoroutineScope()
+ val prefs = LocalContext.current.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE)
+ fun persistResults() {
+  val editor = prefs.edit().putString("test_updated_at", java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale("id", "ID")).format(java.util.Date()))
+  val checked = results.keys.toList()
+  editor.putString("test_status", if (checked.isEmpty()) "Belum diperiksa" else if (checked.size >= systems.size) "Sudah diperiksa" else "Sebagian diperiksa")
+  listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing").forEachIndexed { index, name -> results[name]?.let { value -> editor.putString("bot_status_$index", value.substringBefore(" • ")) } }
+  editor.apply()
+ }
 
  fun statusLabel(status: String): String = when (status.lowercase()) {
   "online" -> "ONLINE"
@@ -992,6 +1097,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
       scope.launch {
        loading = name
        results[name] = try { checkOne(name) } catch (e: Exception) { "GAGAL • " + (e.message ?: "Pemeriksaan gagal") }
+       persistResults()
        loading = ""
        allResult = ""
       }
@@ -1021,6 +1127,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
        allResult = "API diperiksa; status bot gagal diambil. Periksa koneksi atau sesi login."
       }
      }
+     persistResults()
      loading = ""
     }
    }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
