@@ -61,8 +61,8 @@ object ControlCenterApi {
     suspend fun login(baseUrl: String, username: String, password: String): JSONObject =
         request(baseUrl, "/api/v1/auth/login", "POST", JSONObject().put("username", username).put("password", password))
     suspend fun accounts(baseUrl: String, token: String) = request(baseUrl, "/api/v1/accounts", token = token)
-    suspend fun createAccount(baseUrl: String, token: String, username: String, password: String, role: String): JSONObject =
-        request(baseUrl, "/api/v1/accounts", "POST", JSONObject().put("username", username).put("password", password).put("role", role), token)
+    suspend fun createAccount(baseUrl: String, token: String, username: String, displayName: String, password: String, role: String): JSONObject =
+        request(baseUrl, "/api/v1/accounts", "POST", JSONObject().put("username", username).put("display_name", displayName).put("password", password).put("role", role), token)
     suspend fun setActive(baseUrl: String, token: String, id: String, active: Boolean) =
         request(baseUrl, "/api/v1/accounts/$id", "PATCH", JSONObject().put("active", active), token)
     suspend fun deleteAccount(baseUrl: String, token: String, id: String) =
