@@ -65,17 +65,19 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val logoutAction: () -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
  @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
+ @JavascriptInterface fun profileId(): String = accountId
+ @JavascriptInterface fun profileCreatedAt(): String = createdAt
  @JavascriptInterface fun logout() { webView.post { logoutAction() } }
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -86,7 +88,7 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
    webViewClient = WebViewClient()
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, logout), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { })
@@ -107,6 +109,8 @@ fun App() {
  val context = LocalContext.current
  var localDiagnostics by remember { mutableStateOf("") }
  var profilePhotoBase64 by remember { mutableStateOf("") }
+ var accountId by remember { mutableStateOf("") }
+ var createdAt by remember { mutableStateOf("") }
  var displayName by remember { mutableStateOf("") }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
@@ -139,6 +143,8 @@ fun App() {
        user = account.getString("username")
        displayName = account.optString("display_name").ifBlank { user }
        profilePhotoBase64 = account.optString("profile_photo")
+       accountId = account.optString("id")
+       createdAt = account.optString("created_at")
        pass = ""
        page = "Home"
        null
@@ -155,7 +161,7 @@ fun App() {
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
