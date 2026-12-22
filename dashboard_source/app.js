@@ -165,7 +165,7 @@ eye(){const p=$('pw'),h=p.type=='password';p.type=h?'text':'password';document.q
 back(){if((cur==='log'||cur==='profile')&&window.KotaNative){window.KotaNative.navigate('home');return}goBack()},
 menu(){const to=['set','log','radio','profile'];sheet('Menu',['Pengaturan Bot','Log Aktivitas','Kontrol Radio','Profil'],i=>show(to[i]))},
 notif(){sheet('Notifikasi',['Pak Polisi — Terjadi error: API timeout (09:32)','AI Manager — Bot kembali online (09:28)'])},
-detail(){sheet('Monitoring Sistem (data contoh)',['Bot terdaftar: 5\nOnline: 4 • Offline: 1\nUptime: 99.8%'])},
+detail(){if(window.KotaNative){window.KotaNative.navigate('monitor');return}toast('Monitoring tersedia di aplikasi')},
 all(){if(window.KotaNative){window.KotaNative.navigate('monitor');return}toast('Monitoring tersedia di aplikasi')},
 bot(i){if(window.KotaNative){window.KotaNative.navigate('monitor');return}bot=+i;show('set')},
 pickbot(){sheet('Pilih Bot',BOTS.map(b=>b[0]),i=>{bot=i;render()})},
