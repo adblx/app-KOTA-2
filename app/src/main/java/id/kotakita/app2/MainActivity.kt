@@ -112,6 +112,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 
 @Composable
 fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+ // The WebView bridge survives recompositions, so expose the latest values through state providers.
  val latestBotStatuses = androidx.compose.runtime.rememberUpdatedState(dashboardBotStatuses)
  val latestUptime = androidx.compose.runtime.rememberUpdatedState(dashboardUptime)
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
