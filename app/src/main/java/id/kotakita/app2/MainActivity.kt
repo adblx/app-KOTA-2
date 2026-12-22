@@ -124,7 +124,12 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    settings.allowContentAccess = false
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
-   webViewClient = WebViewClient()
+   webViewClient = object : WebViewClient() {
+    override fun onPageFinished(view: WebView, url: String) {
+     super.onPageFinished(view, url)
+     view.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
+    }
+   }
    addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestUptime.value }, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
