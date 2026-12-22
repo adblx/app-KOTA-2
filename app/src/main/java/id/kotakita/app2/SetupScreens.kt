@@ -40,7 +40,7 @@ fun SetupHome(openConnection: () -> Unit, openAccounts: () -> Unit, openDiagnost
             SetupAction("Pembuatan Akun Owner", "Buat Owner pertama melalui backend server", Icons.Default.PersonAdd, openAccounts)
             SetupAction("Monitoring Bot", "Tes jaringan backend dan lihat status empat bot utama", Icons.Default.Cloud, openMonitor)
             SetupAction("Log Diagnostik", "Lihat error koneksi dan konfigurasi awal", Icons.Default.ReceiptLong, openDiagnostics)
-            Text("Mode Setup hanya memiliki akses ke konfigurasi awal dan diagnostik Setup.", color = SETUP_MUTED, fontSize = 11.sp)
+            Text("Mode Setup hanya memiliki akses ke konfigurasi awal, monitoring, dan diagnostik Setup.", color = SETUP_MUTED, fontSize = 11.sp)
             OutlinedButton(onClick = logout, modifier = Modifier.fillMaxWidth()) { Text("Keluar dari Setup") }
         }
     }
