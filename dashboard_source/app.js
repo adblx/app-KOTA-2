@@ -71,7 +71,7 @@ let h=`<div class="a" style="${at(0,0,784,460)}background:radial-gradient(ellips
 +I('menu',36,81,56,'#fff',act('menu'),2.400)+`<div class="a" style="${at(130,88,2,48)}background:#2a2d55"></div>`
 +T(165,66,'KOTA KITA',31,{w:700})+T(165,100,'Control Center',28,{w:700})+`<div class="a" style="${at(165,138,90,4)}background:#6b4cff"></div>`
 +I('bell',694,83,54,'#fff',act('notif'))
-+`<div class="pill ${DEMO_MODE?'off':'on'}" style="${at(36,174,227,52)}"><i></i>${DEMO_MODE?'Offline • Demo':'Status belum diperiksa'}</div>`
++`<div class="pill" style="${at(36,174,227,52)}background:#252746;color:#b4b7e0"><i></i>${DEMO_MODE?'Offline • Demo':'Status belum diperiksa'}</div>`
 +T(335,166,'Terakhir update:',23,{col:'#d5d7f5',s:'width:400px;text-align:right'})+T(335,198,'Buka Monitoring untuk tes',23,{col:'#d5d7f5',s:'width:400px;text-align:right'})
 +IMG('banner.jpg',30,250,727,214,'border-radius:28px;border:1.5px solid #5b50e0;box-shadow:0 0 24px #3b30d077')
 +T(71,283,'Dashboard',50,{w:700})+T(72,354,'Pantau &amp; kelola semua bot KOTA KITA',24.500,{col:'#d8d9fa'})+T(72,389,'secara real-time.',24.500,{col:'#d8d9fa'})
@@ -81,7 +81,7 @@ h+=C(c[0],554,c[1],197,`background:linear-gradient(160deg,${c[5]},#14162f);borde
 +Tc(m,655,c[2],i==3?38:39,{w:700})+Tc(m,705,c[3],21.500,{col:c[4],w:i==1?500:400})});
 h+=T(37,792,'Daftar Bot',30,{w:500})+T(609,797,'Lihat Semua',22,{col:'#8d7bff',c:'tap',d:act('all')})+I('right',728,797,27,'#8d7bff','',2.600);
 BOTS.forEach((b,i)=>{const y=842+i*93.500;h+=C(36,y,718,89,'border-radius:28px',act('bot:'+i))+`<div style="pointer-events:none">`+IMG(`bot${i}.png`,55,y+4,78,78)+T(165,y+15,b[0],25.500,{w:500})+T(165,y+48,b[1],21,{col:'#b4b7e0'})
-+`<div class="pill off" style="${at(550,y+17,145,53)}"><i></i>Belum dicek</div>`+I('right',708,y+29,31,'#dfe1ff','',2.800)+`</div>`});
++`<div class="pill" style="${at(550,y+17,145,53)}background:#252746;color:#b4b7e0"><i></i>Belum dicek</div>`+I('right',708,y+29,31,'#dfe1ff','',2.800)+`</div>`});
 h+=T(37,1329,'Akses Cepat',30,{w:500})+T(609,1335,'Lihat Semua',22,{col:'#8d7bff',c:'tap',d:act('all')})+I('right',728,1335,27,'#8d7bff','',2.600);
 [[37,170,'gear','Pengaturan|Bot','set','#232a6e','#aab8ff'],[228,166,'doc','Log Aktivitas','log','#1a1f4c','#aab8ff'],[413,168,'radiobox','Kontrol Radio','radio','#2a1b55','#d9a0ff'],[601,151,'chart','Monitoring|Sistem','mon','#122e38','#2fe59a']].forEach(q=>{const m=q[0]+q[1]/2,l=q[3].split('|');
 h+=C(q[0],1378,q[1],120,`background:linear-gradient(160deg,${q[5]},#15173a);border-radius:22px`,q[4]=='mon'?act('detail'):go(q[4]))+`<div style="pointer-events:none">`+I(q[2],m-24,1391,48,q[6])+Tc(m,l[1]?1444:1453,l[0],20,{w:500})+(l[1]?Tc(m,1467,l[1],20,{w:500}):'')+`</div>`});
