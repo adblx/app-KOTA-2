@@ -49,7 +49,7 @@ source = source.replace("T(165,66,'KOTA KITA'", "T(36,66,'KOTA KITA'")
 source = source.replace("T(165,100,'Control Center'", "T(36,100,'Control Center'")
 source = source.replace("$" + "{at(165,138,90,4)}", "$" + "{at(36,138,90,4)}")
 
-pattern = r"\nh\+=T\(37,1329,'Akses Cepat'[\s\S]*?\nreturn h\}\},"
+pattern = r"\n(?:const quickY=842\+liveBots\.length\*93\.500\+35;|h\+=T\(37,1329,'Akses Cepat')[\s\S]*?\nreturn h\}\},"
 source, count = re.subn(pattern, "\nreturn h}},", source, count=1)
 if count != 1:
     raise SystemExit("Could not uniquely remove APK 2 Akses Cepat section")
