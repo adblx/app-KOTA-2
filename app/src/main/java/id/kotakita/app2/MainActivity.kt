@@ -671,8 +671,8 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   loading = true; error = ""
   try {
    require(baseUrl.isNotBlank() && token.isNotBlank()) { "Sesi backend tidak tersedia. Silakan login ulang." }
-   val response = ControlCenterApi.diagnostics(baseUrl, token)
-   val array = response.optJSONArray("logs") ?: org.json.JSONArray()
+   val response = ControlCenterApi.notifications(baseUrl, token)
+   val array = response.optJSONArray("notifications") ?: org.json.JSONArray()
    logs = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
   } catch (e: Exception) { error = e.message ?: "Notifikasi server tidak dapat dimuat." }
   finally { loading = false }
