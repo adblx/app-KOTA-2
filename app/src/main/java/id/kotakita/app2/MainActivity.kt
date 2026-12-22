@@ -77,7 +77,7 @@ private fun formatDashboardUptime(totalSeconds: Long): String {
  }
 }
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: List<String>, private val dashboardUptimeValue: String, private val logoutAction: () -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardUptimeValue: () -> String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
@@ -91,10 +91,10 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
   if (value.matches(Regex("\\d{2}-\\d{2} \\d{2}:\\d{2}"))) return value.substring(0, 5) + "-" + year
   return value
  }
- @JavascriptInterface fun botStatus(index: Int): String = dashboardBotStatuses.getOrNull(index)
+ @JavascriptInterface fun botStatus(index: Int): String = dashboardBotStatuses().getOrNull(index)
   ?: webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("bot_status_$index", "Belum dicek") ?: "Belum dicek"
  @JavascriptInterface fun botStatusCount(status: String): Int {
-  val values = dashboardBotStatuses
+  val values = dashboardBotStatuses()
   return when (status.lowercase()) {
    "all" -> values.size
    "online" -> values.count { it.equals("online", true) }
@@ -102,7 +102,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
    else -> 0
   }
  }
- @JavascriptInterface fun dashboardUptime(): String = dashboardUptimeValue
+ @JavascriptInterface fun dashboardUptime(): String = dashboardUptimeValue()
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
  @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
  @JavascriptInterface fun profileId(): String = accountId
@@ -112,6 +112,8 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 
 @Composable
 fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+ val latestBotStatuses = androidx.compose.runtime.rememberUpdatedState(dashboardBotStatuses)
+ val latestUptime = androidx.compose.runtime.rememberUpdatedState(dashboardUptime)
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -122,7 +124,7 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
    webViewClient = WebViewClient()
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, dashboardBotStatuses, dashboardUptime, logout), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestUptime.value }, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { })
