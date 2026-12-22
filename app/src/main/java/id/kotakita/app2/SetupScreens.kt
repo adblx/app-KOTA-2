@@ -137,7 +137,7 @@ private data class ServerAccount(val id: String, val username: String, val displ
 fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setupPin: String, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     var accounts by remember { mutableStateOf<List<ServerAccount>>(emptyList()) }
-    var username by remember { mutableStateOf("user" + kotlin.random.Random.nextInt(1000, 10000)) }
+    var username by remember { mutableStateOf(kotlin.random.Random.nextInt(1000, 10000).toString()) }
     var displayName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -187,8 +187,9 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                     if (isSetup && ownerExists) {
                         Text("Owner pertama sudah dibuat. Keluar dari Setup lalu login dengan akun Owner.", color = Color(0xFF45D9A0), fontSize = 12.sp)
                     } else {
-                        OutlinedTextField(username, { username = it.filter { ch -> ch.isLetterOrDigit() }; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Empat angka acak ditambahkan otomatis di belakang username.") })
-                        if (!isSetup) OutlinedTextField(displayName, { displayName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama Pengguna") })
+                        if (isSetup) OutlinedTextField(username, { username = it.filter { ch -> ch.isLetterOrDigit() }; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Username untuk Owner pertama.") })
+                        if (!isSetup) OutlinedTextField(value = username, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Username otomatis mengikuti nama pengguna dan mempertahankan 4 angka ID.") })
+                        if (!isSetup) OutlinedTextField(displayName, { displayName = it; username = it.trim().lowercase().filter { ch -> ch.isLetterOrDigit() } + username.takeLast(4); message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama Pengguna") })
                         OutlinedTextField(password, { password = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password (minimal 8 karakter)") }, visualTransformation = PasswordVisualTransformation())
                         if (!isSetup) OutlinedTextField(confirmPassword, { confirmPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ulangi Password") }, visualTransformation = PasswordVisualTransformation())
                         if (!isSetup) {
@@ -199,7 +200,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                                 }
                             }
                         }
-                        Button(enabled = !busy && baseUrl.isNotBlank() && username.length in 7..32 && username.takeLast(4).all { it.isDigit() } && password.length >= 8 && (isSetup || (displayName.isNotBlank() && password == confirmPassword)), onClick = {
+                        Button(enabled = !busy && baseUrl.isNotBlank() && (if (isSetup) username.length in 7..32 else username.length in 4..32 && username.takeLast(4).all { it.isDigit() }) && password.length >= 8 && (isSetup || (displayName.isNotBlank() && password == confirmPassword)), onClick = {
                             scope.launch {
                                 busy = true; message = ""; error = false
                                 try {
@@ -212,7 +213,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                                         message = "Akun berhasil dibuat di server."
                                         load()
                                     }
-                                    username = "user" + kotlin.random.Random.nextInt(1000, 10000); displayName = ""; password = ""; confirmPassword = ""
+                                    username = kotlin.random.Random.nextInt(1000, 10000).toString(); displayName = ""; password = ""; confirmPassword = ""
                                 } catch (e: Exception) { message = e.message ?: "Permintaan gagal."; error = true }
                                 finally { busy = false }
                             }
