@@ -661,17 +661,31 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  } }
 }
 
-@Composable fun Notifications() {
+@Composable fun Notifications(baseUrl: String, token: String) {
+ var logs by remember { mutableStateOf(emptyList<org.json.JSONObject>()) }
+ var loading by remember { mutableStateOf(true) }
+ var error by remember { mutableStateOf("") }
+ val scope = rememberCoroutineScope()
+ suspend fun refresh() {
+  loading = true; error = ""
+  try {
+   require(baseUrl.isNotBlank() && token.isNotBlank()) { "Sesi backend tidak tersedia. Silakan login ulang." }
+   val response = ControlCenterApi.diagnostics(baseUrl, token)
+   val array = response.optJSONArray("logs") ?: org.json.JSONArray()
+   logs = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+  } catch (e: Exception) { error = e.message ?: "Notifikasi server tidak dapat dimuat." }
+  finally { loading = false }
+ }
+ LaunchedEffect(baseUrl, token) { refresh() }
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
-  item { Header("Notifikasi", "Pemberitahuan dan aktivitas seluruh bot") }
-  item {
-   Column(Modifier.padding(horizontal = 17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-    Activity("Pak Camat berhasil online", "Hari ini • 09:42", Icons.Default.CheckCircle, GREEN)
-    Activity("Pesan welcome diperbarui", "Hari ini • 09:20", Icons.Default.Edit, CYAN)
-    Activity("Kota FM mulai streaming", "Hari ini • 08:55", Icons.Default.Radio, PURPLE)
-    Activity("AI Manager kehilangan koneksi", "Hari ini • 08:31", Icons.Default.Warning, Color(0xFFFFB45C))
-    Activity("Pak Polisi berhasil online", "Hari ini • 08:10", Icons.Default.CheckCircle, GREEN)
-   }
+  item { Header("Notifikasi", "Aktivitas teknis yang tercatat di server") }
+  item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else "${logs.size} aktivitas server", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
+  if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
+  if (!loading && error.isBlank() && logs.isEmpty()) item { Text("Belum ada aktivitas server yang tercatat.", color = MUTED, modifier = Modifier.padding(17.dp)) }
+  items(logs.size) { index ->
+   val row = logs[index]; val title = row.optString("message", row.optString("operation", "Aktivitas server")); val date = row.optString("created_at", "Waktu tidak tersedia"); val level = row.optString("level", "info").lowercase()
+   val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
+   Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (level == "error") Icons.Default.Error else Icons.Default.Notifications, null, tint = tint); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text("$date • ${row.optString("source", "server")}", color = MUTED, fontSize = 10.sp) } }
   }
  }
 }
