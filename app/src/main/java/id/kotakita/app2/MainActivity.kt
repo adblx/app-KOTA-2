@@ -71,9 +71,9 @@ private fun formatDashboardUptime(totalSeconds: Long): String {
  val hours = (totalSeconds % 86400) / 3600
  val minutes = (totalSeconds % 3600) / 60
  return when {
-  days > 0 -> days.toString() + "h " + hours + "j"
-  hours > 0 -> hours.toString() + "j " + minutes + "m"
-  else -> minutes.toString() + "m"
+  days > 0 -> days.toString() + " hari " + hours + " jam"
+  hours > 0 -> hours.toString() + " jam " + minutes + " menit"
+  else -> minutes.toString() + " menit"
  }
 }
 
