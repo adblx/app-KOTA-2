@@ -65,16 +65,17 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val logoutAction: () -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
+ @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
  @JavascriptInterface fun logout() { webView.post { logoutAction() } }
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -85,7 +86,7 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
    webViewClient = WebViewClient()
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, logout), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { })
@@ -105,6 +106,7 @@ fun App() {
  var setupToken by remember { mutableStateOf("") }
  val context = LocalContext.current
  var localDiagnostics by remember { mutableStateOf("") }
+ var profilePhotoBase64 by remember { mutableStateOf("") }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
   connectionUrl = prefs.getString("connection_url", "") ?: ""
@@ -149,14 +151,14 @@ fun App() {
         "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = user, profileRole = role, profilePhotoBase64 = profilePhotoBase64, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = if (index == 4) "Radio" else "BotSettings" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = "" })
        "Notifikasi" -> Notifications()
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
        "DemoTest" -> DemoTestScreen { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
-       "AccountSettings" -> AccountSettingsScreen(user, role == "Demo", onBack = { page = "Profil" })
+       "AccountSettings" -> AccountSettingsScreen(user, role == "Demo", onPhotoChanged = { profilePhotoBase64 = it }, onBack = { page = "Profil" })
        "Koneksi" -> ConnectionSettings(connectionUrl, { connectionUrl = it; prefs.edit().putString("connection_url", it).apply() }, { page = if (role == "Setup") "Setup" else "Profil" }, setupPin = if (role == "Setup") SETUP_PIN else "", onSetupToken = { setupToken = it }, demoMode = role == "Demo") { code, message ->
         val entry = "${java.time.LocalDateTime.now()} • ERROR • $code • $message"
         localDiagnostics = (localDiagnostics.lines() + entry).filter { it.isNotBlank() }.takeLast(100).joinToString("\n")
@@ -324,7 +326,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun Header(title: String, sub: String, showBrand: Boolean = true, onNotifications: (() -> Unit)? = null) {
+@Composable fun Header(title: String, sub: String, showBrand: Boolean = true, onBack: (() -> Unit)? = null, onNotifications: (() -> Unit)? = null) {
  Column(
   Modifier.fillMaxWidth()
    .background(Brush.horizontalGradient(listOf(Color(0xFF111018), Color(0xFF17131F), Color(0xFF101018))))
@@ -344,7 +346,15 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     Icon(Icons.Default.NotificationsNone, contentDescription = "Notifikasi", tint = Color.White, modifier = Modifier.size(23.dp))
    }
   }
-  if (title.isNotBlank() || sub.isNotBlank()) {
+  if (onBack != null) {
+   Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
+    Column(Modifier.weight(1f)) {
+     if (title.isNotBlank()) Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+     if (sub.isNotBlank()) Text(sub, color = MUTED, fontSize = 12.sp)
+    }
+   }
+  } else if (title.isNotBlank() || sub.isNotBlank()) {
    Spacer(Modifier.height(6.dp))
    if (title.isNotBlank()) Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
    if (sub.isNotBlank()) Text(sub, color = MUTED, fontSize = 12.sp)
@@ -740,7 +750,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 
 
-@Composable fun AccountSettingsScreen(username: String, demoMode: Boolean, onBack: () -> Unit) {
+@Composable fun AccountSettingsScreen(username: String, demoMode: Boolean, onPhotoChanged: (String) -> Unit, onBack: () -> Unit) {
  val context = LocalContext.current
  var displayName by remember { mutableStateOf(username) }
  var newPassword by remember { mutableStateOf("") }
@@ -749,21 +759,31 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var message by remember { mutableStateOf("") }
  var success by remember { mutableStateOf(false) }
  val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-  if (uri != null) { selectedPhoto = uri; message = "" }
+  if (uri != null) {
+   selectedPhoto = uri; message = ""
+   runCatching {
+    val bitmap = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+    if (bitmap != null) {
+     val output = java.io.ByteArrayOutputStream()
+     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, output)
+     onPhotoChanged(Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+    }
+   }
+  }
  }
  val photoBitmap = remember(selectedPhoto) {
   selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
  }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Pengaturan Akun", "Ubah informasi dan keamanan akun", showBrand = false)
+  Header("Pengaturan Akun", "Ubah informasi dan keamanan akun", showBrand = false, onBack = onBack)
   Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
    Box(Modifier.size(104.dp).clip(CircleShape).background(CARD2), contentAlignment = Alignment.Center) {
     if (photoBitmap != null) Image(photoBitmap, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else Icon(Icons.Default.Person, null, tint = MUTED, modifier = Modifier.size(54.dp))
    }
    OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhoto == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
-   Text("Nama Akun", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
-   OutlinedTextField(value = displayName, onValueChange = { displayName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan nama akun") })
+   Text("Nama Pengguna", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
+   OutlinedTextField(value = displayName, onValueChange = { displayName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan nama pengguna") })
    Divider(color = CARD2)
    Text("Ubah Password", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password baru") }, visualTransformation = PasswordVisualTransformation())
@@ -796,7 +816,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  val results = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
  var allResult by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Tes Sistem", "Uji koneksi dan layanan satu per satu", showBrand = false)
+  Header("Tes Sistem", "Uji koneksi dan layanan satu per satu", showBrand = false, onBack = back)
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
    systems.forEach { name ->
     Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(17.dp)).border(1.dp, CARD2, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -829,18 +849,19 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 @Composable fun DemoCreateAccountScreen(back: () -> Unit) {
- var username by remember { mutableStateOf("user" + kotlin.random.Random.nextInt(1000, 10000)) }
+ var usernameSuffix by remember { mutableStateOf(kotlin.random.Random.nextInt(1000, 10000).toString()) }
  var displayName by remember { mutableStateOf("") }
+ val username = displayName.trim().lowercase().filter { it.isLetterOrDigit() } + usernameSuffix
  var password by remember { mutableStateOf("") }
  var confirmPassword by remember { mutableStateOf("") }
  var roleChoice by remember { mutableStateOf("Pengurus") }
  var expanded by remember { mutableStateOf(false) }
  var result by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Buat Akun", "Mode Demo • akun contoh tidak disimpan", showBrand = false)
+  Header("Buat Akun", "Mode Demo • akun contoh tidak disimpan", showBrand = false, onBack = back)
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
    Text("Username", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-   OutlinedTextField(username, { username = it.filter { ch -> ch.isLetterOrDigit() || ch == '_' }; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Nomor acak 4 digit ditambahkan otomatis di belakang username.") })
+   OutlinedTextField(value = username.ifBlank { usernameSuffix }, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Username mengikuti nama pengguna dan mempertahankan ID 4 angka di belakang.") })
    OutlinedTextField(displayName, { displayName = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama Pengguna") })
    OutlinedTextField(password, { password = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password (minimal 8 karakter)") }, visualTransformation = PasswordVisualTransformation())
    OutlinedTextField(confirmPassword, { confirmPassword = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ulangi Password") }, visualTransformation = PasswordVisualTransformation())
@@ -850,21 +871,25 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      listOf("Owner", "Pengurus", "Developer").forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { roleChoice = choice; expanded = false }) }
     }
    }
-   Button(enabled = username.length in 7..32 && username.takeLast(4).all { it.isDigit() } && displayName.isNotBlank() && password.length >= 8 && password == confirmPassword, onClick = {
+   Button(enabled = displayName.isNotBlank() && password.length >= 8 && password == confirmPassword, onClick = {
     result = "SIMULASI BERHASIL • Akun '$username' ($displayName) dengan role $roleChoice hanya contoh. Tidak dikirim ke server."
-    username = "user" + kotlin.random.Random.nextInt(1000, 10000)
+    usernameSuffix = kotlin.random.nextInt(1000, 10000).toString()
     displayName = ""; password = ""; confirmPassword = ""
    }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
     Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Buat Akun Demo")
    }
    if (result.isNotBlank()) Text(result, color = GREEN, fontSize = 13.sp, lineHeight = 19.sp)
+   Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).border(1.dp, CARD2, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Text("Daftar Akun Tersedia", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    Text("Mode Demo tidak menyimpan akun yang dibuat. Daftar akun server hanya tersedia saat masuk menggunakan akun Owner.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
+   }
    Text("Akun Demo hanya simulasi sementara. Tidak ada data akun yang disimpan ke perangkat atau server.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
   }
  }
 }
 @Composable fun Nav(current: String, choose: (String) -> Unit) {
  val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
- Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).clip(RoundedCornerShape(23.dp))
+ Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 3.dp, vertical = 1.dp).clip(RoundedCornerShape(23.dp))
   .background(Brush.verticalGradient(listOf(Color(0xFF141735), Color(0xFF0D0F26))))
   .border(1.dp, Color(0xFF2B2E5C), RoundedCornerShape(23.dp))
   .navigationBarsPadding().padding(horizontal = 5.dp, vertical = 4.dp),
