@@ -199,7 +199,7 @@ fun UserManagementScreen(baseUrl: String, token: String, isSetup: Boolean, setup
                                 }
                             }
                         }
-                        Button(enabled = !busy && baseUrl.isNotBlank() && username.length >= 3 && password.length >= 8 && (isSetup || (displayName.isNotBlank() && password == confirmPassword)), onClick = {
+                        Button(enabled = !busy && baseUrl.isNotBlank() && username.length in 7..32 && username.takeLast(4).all { it.isDigit() } && password.length >= 8 && (isSetup || (displayName.isNotBlank() && password == confirmPassword)), onClick = {
                             scope.launch {
                                 busy = true; message = ""; error = false
                                 try {
