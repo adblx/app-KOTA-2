@@ -963,6 +963,14 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  var allResult by remember { mutableStateOf("") }
  var loading by remember { mutableStateOf("") }
  val scope = rememberCoroutineScope()
+ val prefs = LocalContext.current.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE)
+ fun persistResults() {
+  val editor = prefs.edit().putString("test_updated_at", java.text.SimpleDateFormat("dd-MM HH:mm", java.util.Locale("id", "ID")).format(java.util.Date()))
+  val checked = results.keys.toList()
+  editor.putString("test_status", if (checked.isEmpty()) "Belum diperiksa" else if (checked.size >= systems.size) "Sudah diperiksa" else "Sebagian diperiksa")
+  listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing").forEachIndexed { index, name -> results[name]?.let { value -> editor.putString("bot_status_$index", value.substringBefore(" • ")) } }
+  editor.apply()
+ }
 
  fun statusLabel(status: String): String = when (status.lowercase()) {
   "online" -> "ONLINE"
@@ -1010,6 +1018,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
       scope.launch {
        loading = name
        results[name] = try { checkOne(name) } catch (e: Exception) { "GAGAL • " + (e.message ?: "Pemeriksaan gagal") }
+       persistResults()
        loading = ""
        allResult = ""
       }
@@ -1039,6 +1048,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
        allResult = "API diperiksa; status bot gagal diambil. Periksa koneksi atau sesi login."
       }
      }
+     persistResults()
      loading = ""
     }
    }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
