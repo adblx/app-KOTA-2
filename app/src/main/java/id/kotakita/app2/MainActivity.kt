@@ -66,14 +66,43 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val logoutAction: () -> Unit) {
+private fun formatDashboardUptime(totalSeconds: Long): String {
+ val days = totalSeconds / 86400
+ val hours = (totalSeconds % 86400) / 3600
+ val minutes = (totalSeconds % 3600) / 60
+ return when {
+  days > 0 -> days.toString() + "h " + hours + "j"
+  hours > 0 -> hours.toString() + "j " + minutes + "m"
+  else -> minutes.toString() + "m"
+ }
+}
+
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: List<String>, private val dashboardUptimeValue: String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
  @JavascriptInterface fun profileUsername(): String = username.ifBlank { "pengguna" }
  @JavascriptInterface fun systemStatus(): String = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_status", "Belum diperiksa") ?: "Belum diperiksa"
- @JavascriptInterface fun systemUpdatedAt(): String = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_updated_at", "Belum ada hasil tes") ?: "Belum ada hasil tes"
- @JavascriptInterface fun botStatus(index: Int): String = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("bot_status_$index", "Belum dicek") ?: "Belum dicek"
+ @JavascriptInterface fun systemUpdatedAt(): String {
+  val value = webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("test_updated_at", "") ?: ""
+  if (value.isBlank()) return "Belum ada hasil tes"
+  val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+  if (value.matches(Regex("\\d{2}-\\d{2}"))) return value + "-" + year
+  if (value.matches(Regex("\\d{2}-\\d{2} \\d{2}:\\d{2}"))) return value.substring(0, 5) + "-" + year
+  return value
+ }
+ @JavascriptInterface fun botStatus(index: Int): String = dashboardBotStatuses.getOrNull(index)
+  ?: webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("bot_status_$index", "Belum dicek") ?: "Belum dicek"
+ @JavascriptInterface fun botStatusCount(status: String): Int {
+  val values = dashboardBotStatuses
+  return when (status.lowercase()) {
+   "all" -> values.size
+   "online" -> values.count { it.equals("online", true) }
+   "offline" -> values.count { it.equals("offline", true) }
+   else -> 0
+  }
+ }
+ @JavascriptInterface fun dashboardUptime(): String = dashboardUptimeValue
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
  @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
  @JavascriptInterface fun profileId(): String = accountId
@@ -82,7 +111,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -93,7 +122,7 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
    isVerticalScrollBarEnabled = false
    isHorizontalScrollBarEnabled = false
    webViewClient = WebViewClient()
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, logout), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, dashboardBotStatuses, dashboardUptime, logout), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { })
@@ -117,10 +146,35 @@ fun App() {
  var accountId by remember { mutableStateOf("") }
  var createdAt by remember { mutableStateOf("") }
  var displayName by remember { mutableStateOf("") }
+ var dashboardBotStatuses by remember { mutableStateOf(emptyList<String>()) }
+ var dashboardUptime by remember { mutableStateOf("—") }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
   connectionUrl = prefs.getString("connection_url", "") ?: ""
   localDiagnostics = prefs.getString("diagnostic_logs", "") ?: ""
+ }
+ LaunchedEffect(page, connectionUrl, apiToken, role) {
+  if (page != "Home" || role == "Demo" || connectionUrl.isBlank() || apiToken.isBlank()) {
+   dashboardBotStatuses = emptyList()
+   dashboardUptime = "—"
+   return@LaunchedEffect
+  }
+  while (true) {
+   runCatching {
+    val response = ControlCenterApi.botStatus(connectionUrl, apiToken)
+    val array = response.optJSONArray("bots") ?: org.json.JSONArray()
+    val byName = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+     .associate { it.optString("name") to it.optString("status", "unknown").lowercase() }
+    dashboardBotStatuses = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing")
+     .map { byName[it] ?: "unknown" }
+    val seconds = response.optLong("uptime_seconds", -1L)
+    dashboardUptime = if (seconds < 0) "—" else formatDashboardUptime(seconds)
+   }.onFailure {
+    dashboardBotStatuses = emptyList()
+    dashboardUptime = "—"
+   }
+   kotlinx.coroutines.delay(15000)
+  }
  }
  MaterialTheme(colorScheme = darkColorScheme(primary = CYAN, background = BG, surface = CARD)) {
   Surface(modifier = Modifier.fillMaxSize(), color = BG, contentColor = Color.White) {
@@ -160,13 +214,13 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
+       "Home" -> DashboardWebView(dashboardBotStatuses = dashboardBotStatuses, dashboardUptime = dashboardUptime, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Notifikasi"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
        "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, profileUsername = user, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, profileUsername = user, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "notif" -> "Notifikasi"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
        "Notifikasi" -> Notifications(connectionUrl, apiToken)
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
@@ -682,7 +736,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   item { Header("Notifikasi", "Aktivitas teknis yang tercatat di server") }
   item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else "${logs.size} aktivitas server", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
   if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
-  if (!loading && error.isBlank() && logs.isEmpty()) item { Text("Belum ada aktivitas server yang tercatat.", color = MUTED, modifier = Modifier.padding(17.dp)) }
+  if (!loading && error.isBlank() && logs.isEmpty()) item { Text("Tidak ada notifikasi.", color = MUTED, modifier = Modifier.padding(17.dp)) }
   items(logs.size) { index ->
    val row = logs[index]; val title = row.optString("message", row.optString("operation", "Aktivitas server")); val date = row.optString("created_at", "Waktu tidak tersedia"); val level = row.optString("level", "info").lowercase()
    val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
@@ -980,7 +1034,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  val scope = rememberCoroutineScope()
  val prefs = LocalContext.current.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE)
  fun persistResults() {
-  val editor = prefs.edit().putString("test_updated_at", java.text.SimpleDateFormat("dd-MM HH:mm", java.util.Locale("id", "ID")).format(java.util.Date()))
+  val editor = prefs.edit().putString("test_updated_at", java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale("id", "ID")).format(java.util.Date()))
   val checked = results.keys.toList()
   editor.putString("test_status", if (checked.isEmpty()) "Belum diperiksa" else if (checked.size >= systems.size) "Sudah diperiksa" else "Sebagian diperiksa")
   listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing").forEachIndexed { index, name -> results[name]?.let { value -> editor.putString("bot_status_$index", value.substringBefore(" • ")) } }
