@@ -37,9 +37,9 @@ const IMG=(n,x,y,w,h,st='',d='')=>`<img class="a ${d?'tap':''}" src="${n}" style
 const C=(x,y,w,h,st='',d='',inner='')=>`<div class="card ${d?'tap':''}" style="${at(x,y,w,h)}${st}" ${d}>${inner}</div>`;
 const go=s=>`data-go="${s}"`,act=a=>`data-act="${a}"`;
 
-const BOTS=[['Pak Camat','Admin &amp; Pelayanan Warga',1],['Pak Polisi','Keamanan &amp; Layanan Darurat',1],['AI Manager','Manajemen &amp; Analitik',0],['AI Marketing','Promosi &amp; Informasi',1],['Kota FM','Radio Komunitas',1]];
+const BOTS=[['Pak Camat','Admin &amp; Pelayanan Warga'],['Pak Polisi','Keamanan &amp; Layanan Darurat'],['AI Manager','Manajemen &amp; Analitik'],['AI Marketing','Promosi &amp; Informasi']];
 const DEMO_MODE=!!(window.KotaNative&&window.KotaNative.profileRole()==='Demo');
-if(DEMO_MODE)BOTS.forEach(b=>b[2]=0);
+
 const LOGS=[['ok','Pak Camat','Berhasil membalas pesan','09:40','bot'],['info','Kota FM','Memulai stream: Top 40','09:38','bot'],['warn','AI Marketing','Update kenfigurasi berhasil','09:35','sistem'],['err','Pak Polisi','Terjadi error: API timeout','09:32','error'],['ok','AI Manager','Bot kembali online','09:28','sistem']];
 const CATS=['Pesan Bot','Moderasi','Notifikasi'];
 const WELCOME='Selamat datang di KOTA KITA,\n{user}!\n\nJangan lupa untuk membaca\nperaturan server yaa 😄';
@@ -71,17 +71,17 @@ let h=`<div class="a" style="${at(0,0,784,460)}background:radial-gradient(ellips
 +I('menu',36,81,56,'#fff',act('menu'),2.400)+`<div class="a" style="${at(130,88,2,48)}background:#2a2d55"></div>`
 +T(165,66,'KOTA KITA',31,{w:700})+T(165,100,'Control Center',28,{w:700})+`<div class="a" style="${at(165,138,90,4)}background:#6b4cff"></div>`
 +I('bell',694,83,54,'#fff',act('notif'))
-+`<div class="pill ${DEMO_MODE?'off':'on'}" style="${at(36,174,227,52)}"><i></i>${DEMO_MODE?'Offline • Demo':'System Active'}</div>`
-+T(335,166,'Terakhir update:',23,{col:'#d5d7f5',s:'width:400px;text-align:right'})+T(335,198,'15 Des 2026 • 09:41',23,{col:'#d5d7f5',s:'width:400px;text-align:right'})
++`<div class="pill ${DEMO_MODE?'off':'on'}" style="${at(36,174,227,52)}"><i></i>${DEMO_MODE?'Offline • Demo':'Status belum diperiksa'}</div>`
++T(335,166,'Terakhir update:',23,{col:'#d5d7f5',s:'width:400px;text-align:right'})+T(335,198,'Buka Monitoring untuk tes',23,{col:'#d5d7f5',s:'width:400px;text-align:right'})
 +IMG('banner.jpg',30,250,727,214,'border-radius:28px;border:1.5px solid #5b50e0;box-shadow:0 0 24px #3b30d077')
 +T(71,283,'Dashboard',50,{w:700})+T(72,354,'Pantau &amp; kelola semua bot KOTA KITA',24.500,{col:'#d8d9fa'})+T(72,389,'secara real-time.',24.500,{col:'#d8d9fa'})
 +T(36,503,'Overview Sistem',30,{w:500})+T(617,508,'Lihat Detail',22,{col:'#8d7bff',c:'tap',d:act('detail')})+I('right',728,509,27,'#8d7bff','',2.600);
-[[36,170,'5','Bot Terdaftar','#d6d8ff','#1b2150'],[230,159,DEMO_MODE?'0':'4','Bot Online','#2ff0c0','#12302f'],[412,160,DEMO_MODE?'5':'1','Bot Offline','#ffb3c6','#2b1a35'],[596,158,DEMO_MODE?'—':'99.8%','Uptime','#d6d8ff','#1d1c46']].forEach((c,i)=>{const m=c[0]+c[1]/2;
+[[36,170,'4','Bot Utama','#d6d8ff','#1b2150'],[230,159,'—','Bot Online','#2ff0c0','#12302f'],[412,160,'—','Bot Offline','#ffb3c6','#2b1a35'],[596,158,'—','Uptime','#d6d8ff','#1d1c46']].forEach((c,i)=>{const m=c[0]+c[1]/2;
 h+=C(c[0],554,c[1],197,`background:linear-gradient(160deg,${c[5]},#14162f);border-radius:24px`)+IMG(`stat${i}.png`,m-44,566,88,88,'-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent 100%)')
 +Tc(m,655,c[2],i==3?38:39,{w:700})+Tc(m,705,c[3],21.500,{col:c[4],w:i==1?500:400})});
 h+=T(37,792,'Daftar Bot',30,{w:500})+T(609,797,'Lihat Semua',22,{col:'#8d7bff',c:'tap',d:act('all')})+I('right',728,797,27,'#8d7bff','',2.600);
 BOTS.forEach((b,i)=>{const y=842+i*93.500;h+=C(36,y,718,89,'border-radius:28px',act('bot:'+i))+`<div style="pointer-events:none">`+IMG(`bot${i}.png`,55,y+4,78,78)+T(165,y+15,b[0],25.500,{w:500})+T(165,y+48,b[1],21,{col:'#b4b7e0'})
-+`<div class="pill ${b[2]?'on':'off'}" style="${at(550,y+17,145,53)}"><i></i>${b[2]?'Online':'Offline'}</div>`+I('right',708,y+29,31,'#dfe1ff','',2.800)+`</div>`});
++`<div class="pill off" style="${at(550,y+17,145,53)}"><i></i>Belum dicek</div>`+I('right',708,y+29,31,'#dfe1ff','',2.800)+`</div>`});
 h+=T(37,1329,'Akses Cepat',30,{w:500})+T(609,1335,'Lihat Semua',22,{col:'#8d7bff',c:'tap',d:act('all')})+I('right',728,1335,27,'#8d7bff','',2.600);
 [[37,170,'gear','Pengaturan|Bot','set','#232a6e','#aab8ff'],[228,166,'doc','Log Aktivitas','log','#1a1f4c','#aab8ff'],[413,168,'radiobox','Kontrol Radio','radio','#2a1b55','#d9a0ff'],[601,151,'chart','Monitoring|Sistem','mon','#122e38','#2fe59a']].forEach(q=>{const m=q[0]+q[1]/2,l=q[3].split('|');
 h+=C(q[0],1378,q[1],120,`background:linear-gradient(160deg,${q[5]},#15173a);border-radius:22px`,q[4]=='mon'?act('detail'):go(q[4]))+`<div style="pointer-events:none">`+I(q[2],m-24,1391,48,q[6])+Tc(m,l[1]?1444:1453,l[0],20,{w:500})+(l[1]?Tc(m,1467,l[1],20,{w:500}):'')+`</div>`});
@@ -166,8 +166,8 @@ back(){if((cur==='log'||cur==='profile')&&window.KotaNative){window.KotaNative.n
 menu(){const to=['set','log','radio','profile'];sheet('Menu',['Pengaturan Bot','Log Aktivitas','Kontrol Radio','Profil'],i=>show(to[i]))},
 notif(){sheet('Notifikasi',['Pak Polisi — Terjadi error: API timeout (09:32)','AI Manager — Bot kembali online (09:28)'])},
 detail(){sheet('Monitoring Sistem (data contoh)',['Bot terdaftar: 5\nOnline: 4 • Offline: 1\nUptime: 99.8%'])},
-all(){sheet('Semua Bot',BOTS.map(b=>b[0]+' — '+(b[2]?'Online':'Offline')),i=>A.bot(i))},
-bot(i){if(+i==4)return show('radio');bot=+i;show('set')},
+all(){if(window.KotaNative){window.KotaNative.navigate('monitor');return}toast('Monitoring tersedia di aplikasi')},
+bot(i){if(window.KotaNative){window.KotaNative.navigate('monitor');return}bot=+i;show('set')},
 pickbot(){sheet('Pilih Bot',BOTS.map(b=>b[0]),i=>{bot=i;render()})},
 pickcat(){sheet('Pilih Kategori',CATS,i=>{cat=i;render()})},
 toggle(){const m=msg();m.on=!m.on;m.text=$('txt').value;store.set(key(),m);paintSw(m.on)},
