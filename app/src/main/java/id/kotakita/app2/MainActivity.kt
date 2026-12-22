@@ -47,9 +47,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val BG = Color(0xFF090D18)
-private val CARD = Color(0xFF151F32)
-private val CARD2 = Color(0xFF202D45)
+private val BG = Color(0xFF080A1D)
+private val CARD = Color(0xFF191C3D)
+private val CARD2 = Color(0xFF262A55)
 private val CYAN = Color(0xFF42DDF4)
 private val PURPLE = Color(0xFF8C78FF)
 private val MUTED = Color(0xFF94A2BA)
@@ -174,7 +174,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(if (page == "BotSettings") "Pengaturan" else page) { page = if (it == "Pengaturan") "Pengaturan" else it }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") bots else when (bot) {
@@ -324,14 +324,14 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  }
 }
 
-@Composable fun Header(title: String, sub: String, onNotifications: (() -> Unit)? = null) {
+@Composable fun Header(title: String, sub: String, onNotifications: (() -> Unit)? = null, showBrand: Boolean = true) {
  Column(
   Modifier.fillMaxWidth()
    .background(Brush.horizontalGradient(listOf(Color(0xFF111018), Color(0xFF17131F), Color(0xFF101018))))
    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 17.dp)
  ) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-   Column(Modifier.weight(1f)) {
+  if (showBrand || onNotifications != null) Row(verticalAlignment = Alignment.CenterVertically) {
+   if (showBrand) Column(Modifier.weight(1f)) {
     Text("KOTA KITA", color = Color.White, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
     Text("Control Center", color = Color(0xFFB7AFCB), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = .5.sp)
     Canvas(Modifier.width(66.dp).height(14.dp).padding(top = 1.dp)) {
@@ -339,11 +339,9 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      drawPath(accent, Color(0xFF9A65FF).copy(alpha = .72f), style = Stroke(width = 9f, cap = StrokeCap.Round))
      drawPath(accent, Brush.horizontalGradient(listOf(Color(0xFFE0C8FF), Color(0xFFAC75FF), Color(0xFF6540E8))), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
     }
-   }
-   if (onNotifications != null) {
-    IconButton(onClick = onNotifications) {
-     Icon(Icons.Default.NotificationsNone, contentDescription = "Notifikasi", tint = Color.White, modifier = Modifier.size(23.dp))
-    }
+   } else Spacer(Modifier.weight(1f))
+   if (onNotifications != null) IconButton(onClick = onNotifications) {
+    Icon(Icons.Default.NotificationsNone, contentDescription = "Notifikasi", tint = Color.White, modifier = Modifier.size(23.dp))
    }
   }
   if (title.isNotBlank() || sub.isNotBlank()) {
@@ -691,7 +689,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var good by remember { mutableStateOf(false) }
  val scope = rememberCoroutineScope()
  Column(Modifier.fillMaxSize()) {
-  Header("Pengaturan", "Koneksi aplikasi")
+  Header("Pengaturan API", "Atur alamat koneksi aplikasi", showBrand = false)
   Column(Modifier.padding(17.dp).fillMaxWidth().background(CARD, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
    Text("Alamat Backend / API", fontWeight = FontWeight.SemiBold)
    OutlinedTextField(draft, { draft = it; status = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("https://alamat-server-wispbyte") })
@@ -757,7 +755,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   selectedPhoto?.let { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
  }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Pengaturan Akun", "Ubah informasi dan keamanan akun")
+  Header("Pengaturan Akun", "Ubah informasi dan keamanan akun", showBrand = false)
   Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
    Box(Modifier.size(104.dp).clip(CircleShape).background(CARD2), contentAlignment = Alignment.Center) {
     if (photoBitmap != null) Image(photoBitmap, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -794,55 +792,96 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
 }
 
 @Composable fun DemoTestScreen(back: () -> Unit) {
+ val systems = listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM")
+ val results = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+ var allResult by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Tes Sistem", "Mode Demo • seluruh pengujian bersifat simulasi")
-  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-   listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM").forEach { name ->
-    Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-     Icon(Icons.Default.Science, null, tint = CYAN); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.SemiBold); Text("Offline • Simulasi", color = MUTED, fontSize = 10.sp) }; Pill("DEMO", true)
+  Header("Tes Sistem", "Uji koneksi dan layanan satu per satu", showBrand = false)
+  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+   systems.forEach { name ->
+    Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(17.dp)).border(1.dp, CARD2, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+     Box(Modifier.size(42.dp).background(PURPLE.copy(alpha = .16f), CircleShape), contentAlignment = Alignment.Center) {
+      Icon(if (name == "Koneksi API") Icons.Default.Cloud else Icons.Default.SmartToy, null, tint = PURPLE, modifier = Modifier.size(23.dp))
+     }
+     Spacer(Modifier.width(12.dp))
+     Column(Modifier.weight(1f)) {
+      Text(name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+      Text(results[name] ?: "Belum diuji • Offline (Demo)", color = if (results.containsKey(name)) GREEN else MUTED, fontSize = 12.sp)
+     }
+     Spacer(Modifier.width(8.dp))
+     OutlinedButton(onClick = {
+      results[name] = "Simulasi berhasil • sistem tetap offline"
+      allResult = ""
+     }, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 7.dp), shape = RoundedCornerShape(12.dp)) {
+      Text("Tes", fontSize = 13.sp)
+     }
     }
    }
-   var result by remember { mutableStateOf("") }
-   Button(onClick = { result = "Tes simulasi selesai. Tidak ada bot yang dihubungkan dan tidak ada perintah yang dikirim." }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Jalankan Semua Tes") }
-   if (result.isNotBlank()) Text(result, color = GREEN, fontSize = 11.sp)
-   Text("Mode Demo tidak mengirim perintah ke Discord, tidak mengubah konfigurasi server, dan tidak membuat akun sungguhan.", color = MUTED, fontSize = 11.sp)
+   Button(onClick = {
+    systems.forEach { results[it] = "Simulasi berhasil • sistem tetap offline" }
+    allResult = "Semua tes simulasi selesai. Tidak ada koneksi atau perintah yang dikirim."
+   }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
+    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Tes Semua Sistem", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+   }
+   if (allResult.isNotBlank()) Text(allResult, color = GREEN, fontSize = 13.sp, lineHeight = 19.sp)
+   Text("Mode Demo hanya mensimulasikan hasil tes. Tidak menghubungkan bot, mengubah konfigurasi server, atau mengirim perintah ke Discord.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
   }
-  TextButton2("Kembali") { back() }
  }
 }
-
 @Composable fun DemoCreateAccountScreen(back: () -> Unit) {
- var username by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }; var roleChoice by remember { mutableStateOf("Pengurus") }; var expanded by remember { mutableStateOf(false) }; var result by remember { mutableStateOf("") }
+ var username by remember { mutableStateOf("user" + kotlin.random.Random.nextInt(1000, 10000)) }
+ var displayName by remember { mutableStateOf("") }
+ var password by remember { mutableStateOf("") }
+ var confirmPassword by remember { mutableStateOf("") }
+ var roleChoice by remember { mutableStateOf("Pengurus") }
+ var expanded by remember { mutableStateOf(false) }
+ var result by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Buat Akun", "Mode Demo • akun contoh tidak disimpan")
-  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-   OutlinedTextField(username, { username = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
-   OutlinedTextField(password, { password = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password contoh") }, visualTransformation = PasswordVisualTransformation())
-   Box { OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Role: $roleChoice") }; DropdownMenu(expanded, { expanded = false }) { listOf("Owner", "Pengurus", "Developer").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { roleChoice = it; expanded = false }) } } }
-   Button(enabled = username.isNotBlank() && password.length >= 8, onClick = { result = "SIMULASI BERHASIL • Akun '$username' dengan role $roleChoice hanya dibuat sebagai contoh. Tidak dikirim ke server."; username = ""; password = "" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Buat Akun Demo") }
-   if (result.isNotBlank()) Text(result, color = GREEN, fontSize = 11.sp)
-   Text("Akun yang dibuat di sini hanya untuk mencoba alur aplikasi. Pembuatan akun sungguhan tetap dilakukan oleh backend saat menggunakan akun Owner.", color = MUTED, fontSize = 11.sp)
+  Header("Buat Akun", "Mode Demo • akun contoh tidak disimpan", showBrand = false)
+  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   Text("Username", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+   OutlinedTextField(username, { username = it.filter { ch -> ch.isLetterOrDigit() || ch == '_' }; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") }, supportingText = { Text("Nomor acak 4 digit ditambahkan otomatis di belakang username.") })
+   OutlinedTextField(displayName, { displayName = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama Pengguna") })
+   OutlinedTextField(password, { password = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password (minimal 8 karakter)") }, visualTransformation = PasswordVisualTransformation())
+   OutlinedTextField(confirmPassword, { confirmPassword = it; result = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ulangi Password") }, visualTransformation = PasswordVisualTransformation())
+   Box {
+    OutlinedTextField(value = roleChoice, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().clickable { expanded = true }, label = { Text("Role") }, trailingIcon = { IconButton(onClick = { expanded = true }) { Icon(Icons.Default.ExpandMore, "Pilih role") } })
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+     listOf("Owner", "Pengurus", "Developer").forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { roleChoice = choice; expanded = false }) }
+    }
+   }
+   Button(enabled = username.length >= 3 && displayName.isNotBlank() && password.length >= 8 && password == confirmPassword, onClick = {
+    result = "SIMULASI BERHASIL • Akun '$username' ($displayName) dengan role $roleChoice hanya contoh. Tidak dikirim ke server."
+    username = "user" + kotlin.random.Random.nextInt(1000, 10000)
+    displayName = ""; password = ""; confirmPassword = ""
+   }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
+    Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Buat Akun Demo")
+   }
+   if (result.isNotBlank()) Text(result, color = GREEN, fontSize = 13.sp, lineHeight = 19.sp)
+   Text("Akun Demo hanya simulasi sementara. Tidak ada data akun yang disimpan ke perangkat atau server.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
   }
-  TextButton2("Kembali") { back() }
  }
 }
-
 @Composable fun Nav(current: String, choose: (String) -> Unit) {
  val items = listOf("Home" to Icons.Default.Home, "Log" to Icons.Default.ReceiptLong, "Pengaturan" to Icons.Default.Tune, "Profil" to Icons.Default.Person)
- Row(Modifier.fillMaxWidth().background(Color(0xFF111A2B)).navigationBarsPadding().padding(top = 7.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+ Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).clip(RoundedCornerShape(23.dp))
+  .background(Brush.verticalGradient(listOf(Color(0xFF141735), Color(0xFF0D0F26))))
+  .border(1.dp, Color(0xFF2B2E5C), RoundedCornerShape(23.dp))
+  .navigationBarsPadding().padding(horizontal = 5.dp, vertical = 4.dp),
+  verticalAlignment = Alignment.CenterVertically) {
   items.take(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
-  Box(Modifier.weight(1f).clickable { choose("Home") }.padding(vertical = 1.dp), contentAlignment = Alignment.Center) {
-   BrandLogo(Modifier.size(42.dp))
+  Box(Modifier.weight(1f).height(54.dp).clickable { choose("Home") }, contentAlignment = Alignment.Center) {
+   BrandLogo(Modifier.size(52.dp))
   }
   items.drop(2).forEach { (name, icon) -> NavItem(name, icon, current == name) { choose(name) } }
  }
 }
 @Composable private fun RowScope.NavItem(name: String, icon: ImageVector, active: Boolean, click: () -> Unit) {
- Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-  Box(Modifier.size(34.dp).then(if (active) Modifier.shadow(13.dp, CircleShape, ambientColor = CYAN, spotColor = CYAN).clip(CircleShape).background(Brush.radialGradient(listOf(CYAN.copy(alpha = .42f), CYAN.copy(alpha = .16f), Color.Transparent)), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-   Icon(icon, null, tint = if (active) CYAN else MUTED, modifier = Modifier.size(21.dp))
+ Column(Modifier.weight(1f).clickable(onClick = click).padding(vertical = 1.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+  Box(Modifier.size(30.dp).then(if (active) Modifier.shadow(12.dp, CircleShape, ambientColor = PURPLE, spotColor = PURPLE).clip(CircleShape).background(Brush.radialGradient(listOf(PURPLE.copy(alpha = .38f), PURPLE.copy(alpha = .12f), Color.Transparent)), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+   Icon(icon, null, tint = if (active) Color(0xFFD46CFF) else Color(0xFF8F95D2), modifier = Modifier.size(23.dp))
   }
-  Spacer(Modifier.height(3.dp))
-  Text(name, color = if (active) CYAN else MUTED, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+  Spacer(Modifier.height(2.dp))
+  Text(name, color = if (active) Color(0xFFD46CFF) else Color(0xFFA4A8DA), fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
  }
 }
