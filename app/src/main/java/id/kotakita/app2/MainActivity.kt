@@ -143,7 +143,7 @@ fun App() {
        user = account.getString("username")
        displayName = account.optString("display_name").ifBlank { user }
        profilePhotoBase64 = account.optString("profile_photo")
-       accountId = account.optString("id")
+       accountId = account.optString("user_id")
        createdAt = account.optString("created_at")
        pass = ""
        page = "Home"
