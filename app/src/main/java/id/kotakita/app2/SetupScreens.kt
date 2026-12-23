@@ -62,7 +62,7 @@ private fun SetupAction(title: String, detail: String, icon: androidx.compose.ui
 
 @Composable
 fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back: () -> Unit) {
-    var remoteEntries by remember { mutableStateOf<List<String>>(emptyList()) }
+    var remoteEntries by remember { mutableStateOf<List<JSONArrayEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -79,11 +79,15 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                 val array = ControlCenterApi.diagnostics(baseUrl, token).optJSONArray("logs") ?: JSONArray()
                 remoteEntries = (0 until array.length()).mapNotNull { i ->
                     val item = array.optJSONObject(i) ?: return@mapNotNull null
-                    listOf(
-                        item.optString("created_at"), item.optString("level").uppercase(),
-                        item.optString("code"), item.optString("operation"),
-                        item.optString("message"), item.optString("endpoint")
-                    ).filter { it.isNotBlank() }.joinToString(" • ")
+                    JSONArrayEntry(
+                        item.optString("created_at"),
+                        item.optString("level").ifBlank { "info" },
+                        item.optString("source"),
+                        item.optString("code"),
+                        item.optString("operation"),
+                        item.optString("message"),
+                        item.optString("endpoint")
+                    )
                 }
             } catch (e: Exception) {
                 loadError = e.message ?: "Gagal memuat log dari backend."
@@ -93,13 +97,18 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
         }
     }
 
-    LaunchedEffect(baseUrl, token) { refresh() }
+    LaunchedEffect(baseUrl, token) {
+        while (true) {
+            refresh()
+            kotlinx.coroutines.delay(15000)
+        }
+    }
     Column(Modifier.fillMaxSize().background(SETUP_BG)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, null) }
             Column(Modifier.weight(1f)) {
                 Text("Log Diagnostik", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Error koneksi dan sistem yang diizinkan untuk role ini", color = SETUP_MUTED, fontSize = 10.sp)
+                Text("Riwayat event server, setiap perubahan dicatat terpisah", color = SETUP_MUTED, fontSize = 10.sp)
             }
             IconButton(onClick = { refresh() }, enabled = !loading) {
                 Icon(Icons.Default.Refresh, "Muat ulang", tint = SETUP_ACCENT)
@@ -118,10 +127,22 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                 }
             }
             if (remoteEntries.isNotEmpty()) {
-                item { Text("LOG BACKEND", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                item { Text("LOG BACKEND • ${remoteEntries.size} EVENT", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                 items(remoteEntries) { entry ->
-                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                        Text(entry, color = Color.White, fontSize = 11.sp)
+                    val tint = when (entry.level.lowercase()) {
+                        "error", "critical" -> Color(0xFFFF7777)
+                        "warning", "warn" -> Color(0xFFFFB45C)
+                        else -> Color(0xFF66DDB5)
+                    }
+                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(entry.level.uppercase(), color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text(entry.createdAt, color = SETUP_MUTED, fontSize = 9.sp)
+                        }
+                        Text(entry.message.ifBlank { entry.code }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(entry.source, entry.operation, entry.code).filter { it.isNotBlank() }.joinToString(" • "), color = SETUP_MUTED, fontSize = 9.sp)
+                        if (entry.endpoint.isNotBlank()) Text(entry.endpoint, color = SETUP_MUTED, fontSize = 9.sp)
                     }
                 }
             }
@@ -131,6 +152,16 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
         }
     }
 }
+
+private data class JSONArrayEntry(
+    val createdAt: String,
+    val level: String,
+    val source: String,
+    val code: String,
+    val operation: String,
+    val message: String,
+    val endpoint: String
+)
 
 private data class ServerAccount(val id: String, val username: String, val displayName: String, val role: String, val active: Boolean)
 
