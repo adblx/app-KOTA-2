@@ -78,7 +78,7 @@ private fun formatDashboardUptime(totalSeconds: Long): String {
 }
 
 data class DashboardBot(val id: String, val name: String, val status: String, val icon: String?)
-data class DashboardMessage(val title: String, val detail: String, val level: String)
+data class DashboardMessage(val title: String, val detail: String, val level: String, val source: String)
 
 class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit) {
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
@@ -111,6 +111,8 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  @JavascriptInterface fun notificationCount(): Int = dashboardMessages().size
  @JavascriptInterface fun notificationTitle(index: Int): String = dashboardMessages().getOrNull(index)?.title.orEmpty()
  @JavascriptInterface fun notificationDetail(index: Int): String = dashboardMessages().getOrNull(index)?.detail.orEmpty()
+ @JavascriptInterface fun notificationLevel(index: Int): String = dashboardMessages().getOrNull(index)?.level.orEmpty()
+ @JavascriptInterface fun notificationSource(index: Int): String = dashboardMessages().getOrNull(index)?.source.orEmpty()
  @JavascriptInterface fun dashboardError(): String = dashboardErrorValue()
  @JavascriptInterface fun dashboardUptime(): String = dashboardUptimeValue()
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
@@ -214,7 +216,7 @@ fun App() {
     val array = response.optJSONArray("notifications") ?: org.json.JSONArray()
     dashboardMessages = (0 until array.length()).mapNotNull { index ->
      val item = array.optJSONObject(index) ?: return@mapNotNull null
-     DashboardMessage(item.optString("message", item.optString("operation", "Aktivitas server")), item.optString("created_at", "Waktu tidak tersedia"), item.optString("level", "info"))
+     DashboardMessage(item.optString("message", item.optString("operation", "Aktivitas server")), item.optString("created_at", "Waktu tidak tersedia"), item.optString("level", "info"), item.optString("source", "server"))
     }
    }
    kotlinx.coroutines.delay(15000)
