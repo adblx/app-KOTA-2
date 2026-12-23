@@ -73,10 +73,10 @@ object ControlCenterApi {
         request(baseUrl, "/api/v1/accounts/$id", "DELETE", token = token)
 
     suspend fun updateProfile(
-        baseUrl: String, token: String, username: String,
+        baseUrl: String, token: String, displayName: String,
         photoBase64: String?, currentPassword: String, newPassword: String
     ): JSONObject {
-        val body = JSONObject().put("username", username)
+        val body = JSONObject().put("display_name", displayName)
         if (photoBase64 != null) body.put("profile_photo", photoBase64)
         if (newPassword.isNotBlank()) {
             body.put("current_password", currentPassword)
