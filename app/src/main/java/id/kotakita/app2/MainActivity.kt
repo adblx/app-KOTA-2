@@ -228,7 +228,7 @@ fun App() {
    if (page == "Login") Login(user, { user = it }, pass, { pass = it },
     onLogin = { enteredUser, enteredPass ->
      when {
-      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; displayName = "demo"; profilePhotoBase64 = ""; apiToken = ""; pass = ""; page = "Home"; null }
+      enteredUser == "demo" && enteredPass == "kota123" -> { role = "Demo"; user = "demo"; displayName = "demo"; profilePhotoBase64 = ""; apiToken = ""; availableBots = bots; bot = bots.firstOrNull().orEmpty(); pass = ""; page = "Home"; null }
       enteredUser == "setup" && enteredPass == SETUP_PIN -> {
        val setupAuth = if (connectionUrl.isNotBlank()) runCatching { ControlCenterApi.setupSession(connectionUrl, enteredPass) } else null
        setupToken = setupAuth?.getOrNull()?.optString("token").orEmpty()
