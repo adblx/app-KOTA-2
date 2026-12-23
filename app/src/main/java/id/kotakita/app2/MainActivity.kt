@@ -110,7 +110,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  }
  @JavascriptInterface fun notificationCount(): Int = dashboardMessages().size
  @JavascriptInterface fun notificationTitle(index: Int): String = dashboardMessages().getOrNull(index)?.title.orEmpty()
- @JavascriptInterface fun notificationDetail(index: Int): String = dashboardMessages().getOrNull(index)?.detail.orEmpty()
+ @JavascriptInterface fun notificationDetail(index: Int): String = dashboardMessages().getOrNull(index)?.detail?.let { formatServerTimestamp(it) }.orEmpty()
  @JavascriptInterface fun notificationLevel(index: Int): String = dashboardMessages().getOrNull(index)?.level.orEmpty()
  @JavascriptInterface fun notificationSource(index: Int): String = dashboardMessages().getOrNull(index)?.source.orEmpty()
  @JavascriptInterface fun dashboardError(): String = dashboardErrorValue()
@@ -118,7 +118,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
  @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
  @JavascriptInterface fun profileId(): String = accountId
- @JavascriptInterface fun profileCreatedAt(): String = createdAt
+ @JavascriptInterface fun profileCreatedAt(): String = formatServerTimestamp(createdAt, "dd MMM yyyy")
  @JavascriptInterface fun logout() { webView.post { logoutAction() } }
 }
 
@@ -790,7 +790,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   items(logs.size) { index ->
    val row = logs[index]
    val title = row.optString("message", row.optString("operation", "Aktivitas server"))
-   val date = row.optString("created_at", "Waktu tidak tersedia")
+   val date = formatServerTimestamp(row.optString("created_at"))
    val level = row.optString("level", "info").lowercase()
    val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
    Column(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
