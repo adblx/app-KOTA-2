@@ -1098,9 +1098,13 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  val prefs = LocalContext.current.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE)
  fun persistResults() {
   val editor = prefs.edit().putString("test_updated_at", java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale("id", "ID")).format(java.util.Date()))
-  val checked = results.keys.toList()
-  editor.putString("test_status", if (checked.isEmpty()) "Belum diperiksa" else if (checked.size >= systems.size) "Sudah diperiksa" else "Sebagian diperiksa")
-  listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing").forEachIndexed { index, name -> results[name]?.let { value -> editor.putString("bot_status_$index", value.substringBefore(" • ")) } }
+  val checkedCount = systems.count { results.containsKey(it) }
+  val checkStatus = when {
+   checkedCount == 0 -> "Belum diperiksa"
+   checkedCount == systems.size -> "Sudah diperiksa"
+   else -> "Sebagian diperiksa"
+  }
+  editor.putString("test_status", checkStatus)
   editor.apply()
  }
 
