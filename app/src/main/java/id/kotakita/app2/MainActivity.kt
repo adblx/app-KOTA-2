@@ -412,7 +412,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     if (setupMode) {
      OutlinedTextField(value = pass, onValueChange = { setPass(it.filter { ch -> ch.isDigit() }); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("PIN Akses") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     } else {
-     OutlinedTextField(value = user, onValueChange = { setUser(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true, enabled = !isLoading)
+     OutlinedTextField(value = user, onValueChange = { setUser(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Username atau Nama Tampilan") }, placeholder = { Text("Masukkan username atau nama tampilan") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true, enabled = !isLoading)
      OutlinedTextField(value = pass, onValueChange = { setPass(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     }
     Box(Modifier.fillMaxWidth().height(51.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8)))).clickable(enabled = !isLoading) {
