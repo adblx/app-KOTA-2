@@ -80,7 +80,7 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                 remoteEntries = (0 until array.length()).mapNotNull { i ->
                     val item = array.optJSONObject(i) ?: return@mapNotNull null
                     JSONArrayEntry(
-                        item.optString("created_at"),
+                        formatServerTimestamp(item.optString("created_at")),
                         item.optString("level").ifBlank { "info" },
                         item.optString("source"),
                         item.optString("code"),
