@@ -118,7 +118,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
  @JavascriptInterface fun profilePhoto(): String = profilePhotoBase64
  @JavascriptInterface fun profileId(): String = accountId
- @JavascriptInterface fun profileCreatedAt(): String = formatServerTimestamp(createdAt, "yyyy-MM-dd")
+ @JavascriptInterface fun profileCreatedAt(): String = if (createdAt.isBlank()) "" else formatServerTimestamp(createdAt, "yyyy-MM-dd")
  @JavascriptInterface fun logout() { webView.post { logoutAction() } }
 }
 
