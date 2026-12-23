@@ -776,16 +776,34 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   } catch (e: Exception) { error = e.message ?: "Notifikasi server tidak dapat dimuat." }
   finally { loading = false }
  }
- LaunchedEffect(baseUrl, token) { refresh() }
+ LaunchedEffect(baseUrl, token) {
+  while (true) {
+   refresh()
+   kotlinx.coroutines.delay(15000)
+  }
+ }
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
-  item { Header("Notifikasi", "Aktivitas teknis yang tercatat di server") }
-  item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else "${logs.size} aktivitas server", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
+  item { Header("Notifikasi", "Setiap perubahan status bot tampil sebagai notifikasi terpisah") }
+  item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else "${logs.size} event server", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
   if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
   if (!loading && error.isBlank() && logs.isEmpty()) item { Text("Tidak ada notifikasi.", color = MUTED, modifier = Modifier.padding(17.dp)) }
   items(logs.size) { index ->
-   val row = logs[index]; val title = row.optString("message", row.optString("operation", "Aktivitas server")); val date = row.optString("created_at", "Waktu tidak tersedia"); val level = row.optString("level", "info").lowercase()
+   val row = logs[index]
+   val title = row.optString("message", row.optString("operation", "Aktivitas server"))
+   val date = row.optString("created_at", "Waktu tidak tersedia")
+   val level = row.optString("level", "info").lowercase()
    val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
-   Row(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (level == "error") Icons.Default.Error else Icons.Default.Notifications, null, tint = tint); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text("$date • ${row.optString("source", "server")}", color = MUTED, fontSize = 10.sp) } }
+   Column(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+     Icon(if (level == "error" || level == "critical") Icons.Default.Error else Icons.Default.Notifications, null, tint = tint)
+     Spacer(Modifier.width(9.dp))
+     Text(level.uppercase(), color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+     Spacer(Modifier.weight(1f))
+     Text(date, color = MUTED, fontSize = 10.sp)
+    }
+    Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    Text(listOf(row.optString("source"), row.optString("operation"), row.optString("code")).filter { it.isNotBlank() }.joinToString(" • "), color = MUTED, fontSize = 10.sp)
+   }
   }
  }
 }
