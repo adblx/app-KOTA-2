@@ -183,7 +183,7 @@ fun App() {
   localDiagnostics = prefs.getString("diagnostic_logs", "") ?: ""
  }
  LaunchedEffect(page, connectionUrl, apiToken, role) {
-  if (page != "Home" || role == "Demo" || connectionUrl.isBlank() || apiToken.isBlank()) {
+  if (page !in listOf("Home", "Log") || role == "Demo" || connectionUrl.isBlank() || apiToken.isBlank()) {
    dashboardBotStatuses = emptyList()
    dashboardBots = emptyList()
    dashboardMessages = emptyList()
