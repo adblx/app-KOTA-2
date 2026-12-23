@@ -56,7 +56,7 @@ private val PURPLE = Color(0xFF8C78FF)
 private val MUTED = Color(0xFF94A2BA)
 private val GREEN = Color(0xFF45D9A0)
 private const val SETUP_PIN = "2709"
-private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing")
+private val bots = listOf("Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "KOTA FM", "KOTA KITA Monitor")
 private val LocalReadOnly = compositionLocalOf { false }
 
 class MainActivity : ComponentActivity() {
@@ -159,6 +159,7 @@ fun App() {
  var user by remember { mutableStateOf("") }
  var pass by remember { mutableStateOf("") }
  var bot by remember { mutableStateOf(bots[0]) }
+  var availableBots by remember { mutableStateOf(bots) }
  var category by remember { mutableStateOf("Pesan Bot") }
  var picker by remember { mutableStateOf("") }
  var role by remember { mutableStateOf("") }
@@ -199,6 +200,8 @@ fun App() {
      DashboardBot(item.optString("id"), item.optString("name"), item.optString("status", "offline").lowercase(), item.optString("icon").takeIf { it.isNotBlank() && it != "null" })
     }
     dashboardBotStatuses = dashboardBots.map { it.status }
+     availableBots = dashboardBots.map { it.name }.filter { it.isNotBlank() }.ifEmpty { bots }
+     if (bot !in availableBots) bot = availableBots.first()
     val seconds = response.optLong("uptime_seconds", -1L)
     dashboardUptime = if (seconds < 0) "—" else formatDashboardUptime(seconds)
     dashboardError = ""
@@ -257,7 +260,7 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(dashboardBotStatuses = dashboardBotStatuses, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
+       "Home" -> DashboardWebView(dashboardBotStatuses = dashboardBotStatuses, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> bot = availableBots.getOrElse(index) { availableBots.firstOrNull() ?: bots[0] }; page = "BotMonitor" })
        "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> bot = bots.getOrElse(index) { bots[0] }; page = "BotMonitor" })
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
@@ -267,7 +270,7 @@ fun App() {
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
-       "DemoTest" -> SystemTestScreen(connectionUrl, apiToken, role == "Demo") { page = "Profil" }
+       "DemoTest" -> SystemTestScreen(connectionUrl, apiToken, role == "Demo", availableBots) { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
        "AccountSettings" -> AccountSettingsScreen(
         baseUrl = connectionUrl, token = apiToken, username = user,
@@ -296,7 +299,7 @@ fun App() {
     if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
    }
    if (picker.isNotEmpty()) {
-    val choices = if (picker == "bot") bots else when (bot) {
+    val choices = if (picker == "bot") availableBots else when (bot) {
      "Pak Camat" -> listOf("Welcome & DM", "Pengumuman", "Pertanyaan Streamer", "Temp Voice", "Rank & EXP", "KTP Warga", "Role Creation", "Embed Manager", "Channel", "Tampilan")
      "Pak Polisi" -> listOf("Moderasi", "Poin Pelanggaran", "Hukuman", "Penjara", "Laporan", "Channel", "Tampilan")
      "AI Manager" -> listOf("Analisis", "Proposal AI", "Publikasi", "Laporan Marketing", "Draft", "Channel", "Tampilan")
@@ -412,7 +415,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     if (setupMode) {
      OutlinedTextField(value = pass, onValueChange = { setPass(it.filter { ch -> ch.isDigit() }); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("PIN Akses") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     } else {
-     OutlinedTextField(value = user, onValueChange = { setUser(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Username atau Nama Tampilan") }, placeholder = { Text("Masukkan username atau nama tampilan") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true, enabled = !isLoading)
+     OutlinedTextField(value = user, onValueChange = { setUser(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, placeholder = { Text("Masukkan username") }, leadingIcon = { Icon(Icons.Default.Person, null) }, singleLine = true, enabled = !isLoading)
      OutlinedTextField(value = pass, onValueChange = { setPass(it); message = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !isLoading)
     }
     Box(Modifier.fillMaxWidth().height(51.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF5145E5), Color(0xFF762FEA), Color(0xFF9B35D8)))).clickable(enabled = !isLoading) {
@@ -1068,8 +1071,8 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   }
  }
 }
-@Composable fun SystemTestScreen(baseUrl: String, token: String, demoMode: Boolean, back: () -> Unit) {
- val systems = if (demoMode) listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing", "Kota FM") else listOf("Koneksi API", "Pak Camat", "Pak Polisi", "AI Manager", "AI Marketing")
+@Composable fun SystemTestScreen(baseUrl: String, token: String, demoMode: Boolean, botNames: List<String>, back: () -> Unit) {
+ val systems = remember(botNames) { listOf("Koneksi API") + botNames.distinct() }
  val results = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
  var allResult by remember { mutableStateOf("") }
  var loading by remember { mutableStateOf("") }
@@ -1102,7 +1105,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   val items = response.optJSONArray("bots") ?: return "BELUM DIKETAHUI • data bot kosong"
   for (i in 0 until items.length()) {
    val item = items.optJSONObject(i) ?: continue
-   if (item.optString("name") == name) {
+   if (item.optString("name").trim().replace(Regex("\\s+"), " ").equals(name.trim().replace(Regex("\\s+"), " "), ignoreCase = true)) {
     val status = item.optString("status", "unknown")
     val detail = item.optString("detail")
     return statusLabel(status) + if (detail.isNotBlank()) " • " + detail else ""
@@ -1150,7 +1153,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
       if (botResult.isSuccess) {
        val items = botResult.getOrThrow().optJSONArray("bots")
        systems.filter { it != "Koneksi API" }.forEach { name ->
-        val item = (0 until (items?.length() ?: 0)).mapNotNull { items?.optJSONObject(it) }.firstOrNull { it.optString("name") == name }
+        val item = (0 until (items?.length() ?: 0)).mapNotNull { items?.optJSONObject(it) }.firstOrNull { it.optString("name").trim().replace(Regex("\\s+"), " ").equals(name.trim().replace(Regex("\\s+"), " "), ignoreCase = true) }
         results[name] = if (item == null) "BELUM DIKETAHUI • bot tidak ditemukan" else statusLabel(item.optString("status")) + item.optString("detail").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
        }
        allResult = "Pemeriksaan selesai. Status ditampilkan sesuai respons backend."
