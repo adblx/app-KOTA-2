@@ -204,7 +204,7 @@ fun App() {
      if (availableBots.isNotEmpty() && bot !in availableBots) bot = availableBots.first()
     val seconds = response.optLong("uptime_seconds", -1L)
     dashboardUptime = if (seconds < 0) "—" else formatDashboardUptime(seconds)
-    dashboardError = ""
+    dashboardError = if (dashboardBots.isEmpty()) "Backend belum mengirim metadata bot." else ""
    } catch (e: Exception) {
     dashboardError = e.message ?: "Data overview tidak dapat dimuat."
     dashboardBots = emptyList()
