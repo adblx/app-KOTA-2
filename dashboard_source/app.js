@@ -48,7 +48,7 @@ const getDashboardBots=()=>{
 };
 const safeImage=value=>/^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/i.test(String(value||''))?String(value):'';
 
-const LOGS=[];
+const getDashboardLogs=()=>window.KotaNative?Array.from({length:window.KotaNative.notificationCount()},(_,i)=>{const level=String(window.KotaNative.notificationLevel(i)||'info').toLowerCase();const source=String(window.KotaNative.notificationSource(i)||'server');return [level==='error'||level==='critical'?'err':level==='warning'||level==='warn'?'warn':'info',window.KotaNative.notificationTitle(i),window.KotaNative.notificationDetail(i),source,source==='bot_runtime'?'bot':'sistem'] }):[];
 const CATS=['Pesan Bot','Moderasi','Notifikasi'];
 const WELCOME='Selamat datang di KOTA KITA,\n{user}!\n\nJangan lupa untuk membaca\nperaturan server yaa 😄';
 let cur='login',hist=[],bot=0,cat=0,filter='semua',playing=true,vol=store.get('vol',50);
@@ -105,8 +105,9 @@ set:{w:776,h:1570,nav:'set',html(){return IMG('tim-developer.png',0,0,776,1570,'
 
 log:{w:764,h:916,nav:'log',html(){let h=I('back',39,74,46,'#cfd1ff',act('back'),2.800)+T(148,68,'Log Aktivitas',33,{w:700})+I('filter',674,76,46,'#b9bcf5',act('filterinfo'));
 [[40,187,'Semua','semua'],[251,139,'Bot','bot'],[412,159,'Sistem','sistem'],[594,137,'Error','error']].forEach(t=>{const s=filter==t[3];h+=`<div class="a tap ${s?'grad':''}" ${act('f:'+t[3])} style="${at(t[0],147,t[1],64)}border-radius:20px;${s?'':'background:#181b3a'};display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:500;color:${s?'#fff':'#cdd0f5'}">${t[2]}</div>`});
-const L=LOGS.filter(l=>filter=='semua'||l[4]==filter),H=93.200;
-h+=C(29,237,709,L.length*H,'border-radius:26px;background:#12142f;border-color:#1c1f42');
+const LOGS=getDashboardLogs(),L=LOGS.filter(l=>filter=='semua'||(filter=='error'?l[0]=='err':l[4]==filter)),H=93.200;
+h+=C(29,237,709,Math.max(L.length*H,90),'border-radius:26px;background:#12142f;border-color:#1c1f42');
+if(!L.length)h+=Tc(383,290,'Belum ada aktivitas dari backend.',22,{col:'#b4b7e0'});
 L.forEach((l,i)=>{const y=237+i*H,c={ok:'#09df6c',info:'#1180ff',warn:'#ff9d2e',err:'#ff4966'}[l[0]];
 h+=`<div class="a" style="${at(49,y+22,55,55)}border-radius:50%;background:${c};box-shadow:0 0 18px ${c}77;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:34px">${l[0]=='ok'?'<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round">'+P.check+'</svg>':l[0]=='info'?'i':l[0]=='warn'?'<svg width="36" height="36" viewBox="0 0 24 24"><path d="M12 2 23 21H1z" fill="#fff"/><path d="M12 9v5m0 3v.1" stroke="'+c+'" stroke-width="2.600" stroke-linecap="round"/></svg>':'<svg width="30" height="30" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="7" fill="#fff"/><path d="m7 7 10 10M17 7 7 17" stroke="'+c+'" stroke-width="3" stroke-linecap="round"/></svg>'}</div>`
 +T(162,y+19,l[1],25.500,{w:500})+T(162,y+54,l[2],23,{col:'#b4b7e0'})+T(560,y+31,l[3],21,{col:'#c3c6ee',s:'width:154px;text-align:right'})+(i?`<div class="a" style="${at(45,y,678,1.500)}background:#262a52"></div>`:'')});
@@ -198,6 +199,6 @@ document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const
 document.addEventListener('input',e=>{if(e.target.id=='vol'){vol=+e.target.value;store.set('vol',vol);paintVol()}});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const m=msg();m.text=$('txt').value;m.img=c.toDataURL('image/jpeg',.85);store.set(key(),m);render()};im.src=r.result};r.readAsDataURL(f);e.target.value=''};
 let lw=innerWidth,lh=innerHeight;addEventListener('resize',()=>{if(innerWidth!=lw||Math.abs(innerHeight-lh)>250&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){lw=innerWidth;lh=innerHeight;render()}});
-window.refreshDashboardData=()=>{if(cur==='home')render()};
+window.refreshDashboardData=()=>{if(cur==='home'||cur==='log')render()};
 if(Q.get('s'))cur=Q.get('s');
 document.fonts.load('500 20px R').then(render,render);
