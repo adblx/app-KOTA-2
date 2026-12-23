@@ -98,13 +98,11 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  @JavascriptInterface fun botName(index: Int): String = dashboardBotItems().getOrNull(index)?.name.orEmpty()
  @JavascriptInterface fun botId(index: Int): String = dashboardBotItems().getOrNull(index)?.id.orEmpty()
  @JavascriptInterface fun botIcon(index: Int): String = dashboardBotItems().getOrNull(index)?.icon.orEmpty()
- @JavascriptInterface fun botStatus(index: Int): String = dashboardBotItems().getOrNull(index)?.status
-  ?: dashboardBotStatuses().getOrNull(index)
-  ?: webView.context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE).getString("bot_status_$index", "Belum dicek") ?: "Belum dicek"
+ @JavascriptInterface fun botStatus(index: Int): String = dashboardBotItems().getOrNull(index)?.status ?: "unknown"
  @JavascriptInterface fun botStatusCount(status: String): Int {
-  val values = dashboardBotItems().map { it.status }.ifEmpty { dashboardBotStatuses() }
+  val values = dashboardBotItems().map { it.status }
   return when (status.lowercase()) {
-   "all" -> if (dashboardBotItems().isNotEmpty()) dashboardBotItems().size else values.size
+   "all" -> values.size
    "online" -> values.count { it.equals("online", true) }
    "offline" -> values.count { it.equals("offline", true) }
    else -> 0
@@ -200,8 +198,8 @@ fun App() {
      DashboardBot(item.optString("id"), item.optString("name"), item.optString("status", "offline").lowercase(), item.optString("icon").takeIf { it.isNotBlank() && it != "null" })
     }
     dashboardBotStatuses = dashboardBots.map { it.status }
-     availableBots = dashboardBots.map { it.name }.filter { it.isNotBlank() }.ifEmpty { bots }
-     if (bot !in availableBots) bot = availableBots.first()
+     availableBots = dashboardBots.map { it.name }.filter { it.isNotBlank() }
+     if (availableBots.isNotEmpty() && bot !in availableBots) bot = availableBots.first()
     val seconds = response.optLong("uptime_seconds", -1L)
     dashboardUptime = if (seconds < 0) "—" else formatDashboardUptime(seconds)
     dashboardError = ""
@@ -1063,13 +1061,13 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   while (true) { refreshStatus(); kotlinx.coroutines.delay(15000) }
  }
  Column(Modifier.fillMaxSize().background(BG)) {
-  Header("Monitoring Sistem", "Status backend dan koneksi empat bot utama", showBrand = false, onBack = back)
+  Header("Monitoring Sistem", "Status backend dan seluruh bot yang terdaftar", showBrand = false, onBack = back)
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
    Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(18.dp)).border(1.dp, CARD2, RoundedCornerShape(18.dp)).padding(16.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Cloud, null, tint = CYAN); Spacer(Modifier.width(10.dp)); Text("Jaringan Backend", fontWeight = FontWeight.Bold, fontSize = 16.sp); Spacer(Modifier.weight(1f)); Text(backendState, color = if (backendState == "Terhubung") GREEN else MUTED, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
     Spacer(Modifier.height(8.dp)); Text(backendDetail, color = MUTED, fontSize = 12.sp)
    }
-   Row(verticalAlignment = Alignment.CenterVertically) { Text("Koneksi Bot Discord", fontSize = 17.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.weight(1f)); Text("4 bot utama", color = MUTED, fontSize = 11.sp) }
+   Row(verticalAlignment = Alignment.CenterVertically) { Text("Koneksi Bot", fontSize = 17.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.weight(1f)); Text("${botItems.size} bot terdaftar", color = MUTED, fontSize = 11.sp) }
    if (botItems.isEmpty()) {
     Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(16.dp)) { Text(if (demoMode) "Mode Demo" else "Status belum tersedia", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(5.dp)); Text(botError.ifBlank { "Menunggu hasil pemeriksaan..." }, color = MUTED, fontSize = 12.sp) }
    } else {
