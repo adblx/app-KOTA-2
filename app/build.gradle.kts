@@ -6,11 +6,19 @@ plugins {
 android {
  namespace = "id.kotakita.app2"
  compileSdk = 35
- defaultConfig { applicationId = "id.kotakita.app2"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "1.0.1" }
+ defaultConfig { applicationId = "id.kotakita.app2"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "1.0.2" }
  buildFeatures { compose = true }
+ // Kunci rilis asli diberikan lewat environment (GitHub Secrets), tidak disimpan di repo.
+ val keystorePath = System.getenv("KOTA_KEYSTORE_PATH")
+ if (!keystorePath.isNullOrBlank()) signingConfigs.create("kota") {
+  storeFile = file(keystorePath)
+  storePassword = System.getenv("KOTA_KEYSTORE_PASSWORD")
+  keyAlias = System.getenv("KOTA_KEY_ALIAS")
+  keyPassword = System.getenv("KOTA_KEY_PASSWORD")
+ }
  buildTypes {
   release {
-   signingConfig = signingConfigs.getByName("debug")
+   signingConfig = signingConfigs.findByName("kota") ?: signingConfigs.getByName("debug")
    isMinifyEnabled = true
    isShrinkResources = true
    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

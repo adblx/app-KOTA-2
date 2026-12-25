@@ -17,7 +17,21 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Load release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KOTA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kota.jks"
+            echo "KOTA_KEYSTORE_PATH=$RUNNER_TEMP/kota.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Keystore rilis belum ada; APK ditandatangani kunci debug dan TIDAK bisa menimpa instalasi lama."
+          fi
       - name: Build optimized release APK
+        env:
+          KOTA_KEYSTORE_PASSWORD: ${{ secrets.KOTA_KEYSTORE_PASSWORD }}
+          KOTA_KEY_ALIAS: ${{ secrets.KOTA_KEY_ALIAS }}
+          KOTA_KEY_PASSWORD: ${{ secrets.KOTA_KEY_PASSWORD }}
         run: gradle :app:assembleRelease
       - name: Verify APK signature
         shell: bash

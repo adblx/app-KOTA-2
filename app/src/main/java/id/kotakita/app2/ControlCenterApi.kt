@@ -51,6 +51,9 @@ object ControlCenterApi {
     suspend fun notifications(baseUrl: String, token: String): JSONObject =
         request(baseUrl, "/api/v1/notifications?limit=50", token = token)
 
+    suspend fun clearNotifications(baseUrl: String, token: String): JSONObject =
+        request(baseUrl, "/api/v1/notifications", "DELETE", token = token)
+
     suspend fun reportDiagnostic(baseUrl: String, token: String, operation: String, code: String, message: String, endpoint: String = ""): JSONObject =
         request(baseUrl, "/api/v1/diagnostics", "POST",
             JSONObject().put("source", "client").put("operation", operation)
