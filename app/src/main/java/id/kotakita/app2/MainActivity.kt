@@ -276,7 +276,7 @@ fun App() {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
        "Home" -> DashboardWebView(dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
-       "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Pengaturan" -> BotSettingsPage(connectionUrl, apiToken, role == "Owner" || role == "Developer") { page = "Home" }
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
@@ -312,7 +312,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Notifikasi", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Notifikasi", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") availableBots else when (bot) {
