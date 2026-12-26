@@ -172,7 +172,10 @@ if(PREVIEW)st.insertAdjacentHTML('beforeend',`<div style="pointer-events:none">$
 s.after&&s.after()}
 function show(n,back){if(n==cur)return;if(!back&&cur!='login')hist.push(cur);cur=n;render()}
 function toast(m){const t=$('toast');t.textContent=m;t.className='show';clearTimeout(t.x);t.x=setTimeout(()=>t.className='',2200)}
-function sheet(title,items,cb){const s=$('sheet');s.innerHTML=`<div><h4>${title}</h4>${items.map((x,i)=>`<p data-i="${i}">${x}</p>`).join('')}</div>`;s.className='show';s.onclick=e=>{const i=e.target.dataset.i;s.className='';if(i!==undefined&&cb)cb(+i)}}
+function sheet(title,items,cb){const s=$('sheet');s.dataset.kind='';s.innerHTML=`<div><h4>${title}</h4>${items.map((x,i)=>`<p data-i="${i}">${x}</p>`).join('')}</div>`;s.className='show';s.onclick=e=>{const i=e.target.dataset.i;s.className='';if(i!==undefined&&cb)cb(+i)}}
+const esc=v=>String(v||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function showNotif(){const N=window.KotaNative,items=Array.from({length:N.notificationCount()},(_,i)=>{const d=N.notificationDetail(i);return esc(N.notificationTitle(i))+(d?'<br><small>'+esc(d)+'</small>':'')});
+sheet('Pesan',items.length?items:[N.notificationsLoaded()?'Tidak ada pesan':'Memuat pesan…'],()=>{});$('sheet').dataset.kind='notif'}
 window.goBack=()=>{if($('sheet').className){$('sheet').className='';return true}if(cur=='login'||(cur=='home'&&!hist.length))return false;cur=hist.pop()||'home';render();return true};
 let draft=null;
 const A={
@@ -180,7 +183,7 @@ login(){const u=$('uid').value.trim(),p=$('pw').value;if(!u||!p)return toast('Is
 eye(){const p=$('pw'),h=p.type=='password';p.type=h?'text':'password';document.querySelector('[data-act=eye]').innerHTML=svg(h?'eye':'eyeoff')},
 back(){if((cur==='log'||cur==='profile')&&window.KotaNative){window.KotaNative.navigate('home');return}goBack()},
 menu(){const to=['set','log','radio','profile'];sheet('Menu',['Pengaturan Bot','Log Aktivitas','Kontrol Radio','Profil'],i=>show(to[i]))},
-notif(){if(cur==='profile'&&window.KotaNative){window.KotaNative.navigate('notif');return}if(window.KotaNative){const count=window.KotaNative.notificationCount();const items=Array.from({length:count},(_,i)=>{const title=window.KotaNative.notificationTitle(i);const detail=window.KotaNative.notificationDetail(i);return detail?title+'\\n'+detail:title});sheet('Pesan',items.length?items:['Tidak ada pesan'],()=>{});return}sheet('Pesan',['Tidak ada pesan'],()=>{})},
+notif(){if(window.KotaNative){if(cur==='profile'){window.KotaNative.navigate('notif');return}showNotif();window.KotaNative.refreshData();return}sheet('Pesan',['Tidak ada pesan'],()=>{})},
 detail(){if(window.KotaNative){window.KotaNative.navigate('monitor');return}toast('Monitoring tersedia di aplikasi')},
 all(){if(window.KotaNative){window.KotaNative.navigate('monitor');return}toast('Monitoring tersedia di aplikasi')},
 bot(i){if(window.KotaNative){window.KotaNative.navigate('monitor');return}bot=+i;show('set')},
@@ -199,6 +202,6 @@ document.addEventListener('click',e=>{if(e.target.closest('#sheet'))return;const
 document.addEventListener('input',e=>{if(e.target.id=='vol'){vol=+e.target.value;store.set('vol',vol);paintVol()}});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const m=msg();m.text=$('txt').value;m.img=c.toDataURL('image/jpeg',.85);store.set(key(),m);render()};im.src=r.result};r.readAsDataURL(f);e.target.value=''};
 let lw=innerWidth,lh=innerHeight;addEventListener('resize',()=>{if(innerWidth!=lw||Math.abs(innerHeight-lh)>250&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){lw=innerWidth;lh=innerHeight;render()}});
-window.refreshDashboardData=()=>{if(cur==='home'||cur==='log')render()};
+window.refreshDashboardData=()=>{if(cur==='home'||cur==='log')render();if($('sheet').className&&$('sheet').dataset.kind==='notif')showNotif()};
 if(Q.get('s'))cur=Q.get('s');
 document.fonts.load('500 20px R').then(render,render);

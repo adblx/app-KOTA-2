@@ -6,7 +6,7 @@ plugins {
 android {
  namespace = "id.kotakita.app2"
  compileSdk = 35
- defaultConfig { applicationId = "id.kotakita.app2"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "1.0.2" }
+ defaultConfig { applicationId = "id.kotakita.app2"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "1.0.3" }
  buildFeatures { compose = true }
  // Kunci rilis asli diberikan lewat environment (GitHub Secrets), tidak disimpan di repo.
  val keystorePath = System.getenv("KOTA_KEYSTORE_PATH")
