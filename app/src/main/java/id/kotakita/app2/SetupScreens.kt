@@ -65,6 +65,7 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
     var remoteEntries by remember { mutableStateOf<List<JSONArrayEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("semua") }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -86,7 +87,8 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                         item.optString("code"),
                         item.optString("operation"),
                         item.optString("message"),
-                        item.optString("endpoint")
+                        item.optString("endpoint"),
+                        item.optString("category", "sistem")
                     )
                 }
             } catch (e: Exception) {
@@ -116,8 +118,19 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (loadError.isNotBlank()) Text(loadError, color = Color(0xFFFFB4AB), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 17.dp, vertical = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(SETUP_CARD, RoundedCornerShape(16.dp)).padding(4.dp)) {
+            listOf("Semua", "Bot", "Sistem", "API", "Fatal").forEach { label ->
+                val selected = filter == label.lowercase()
+                Box(
+                    Modifier.weight(1f).background(if (selected) SETUP_ACCENT else Color.Transparent, RoundedCornerShape(12.dp))
+                        .clickable { filter = label.lowercase() }.padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White) }
+            }
+        }
+        val shown = if (filter == "semua") remoteEntries else remoteEntries.filter { it.category == filter }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (localEntries.isNotBlank()) {
+            if (localEntries.isNotBlank() && filter == "semua") {
                 val local = localEntries.lines().filter { it.isNotBlank() }.asReversed()
                 item { Text("LOG PERANGKAT", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                 items(local) { entry ->
@@ -126,9 +139,9 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                     }
                 }
             }
-            if (remoteEntries.isNotEmpty()) {
-                item { Text("LOG BACKEND • ${remoteEntries.size} EVENT", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                items(remoteEntries) { entry ->
+            if (shown.isNotEmpty()) {
+                item { Text("LOG BACKEND • ${shown.size} EVENT", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                items(shown) { entry ->
                     val tint = when (entry.level.lowercase()) {
                         "error", "critical" -> Color(0xFFFF7777)
                         "warning", "warn" -> Color(0xFFFFB45C)
@@ -146,7 +159,7 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                     }
                 }
             }
-            if (localEntries.isBlank() && remoteEntries.isEmpty() && loadError.isBlank() && !loading) {
+            if ((localEntries.isBlank() || filter != "semua") && shown.isEmpty() && loadError.isBlank() && !loading) {
                 item { Text("Belum ada log diagnostik.", color = SETUP_MUTED, fontSize = 12.sp) }
             }
         }
@@ -160,7 +173,8 @@ private data class JSONArrayEntry(
     val code: String,
     val operation: String,
     val message: String,
-    val endpoint: String
+    val endpoint: String,
+    val category: String
 )
 
 private data class ServerAccount(val id: String, val username: String, val displayName: String, val role: String, val active: Boolean)

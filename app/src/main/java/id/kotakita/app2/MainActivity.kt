@@ -78,9 +78,11 @@ private fun formatDashboardUptime(totalSeconds: Long): String {
 }
 
 data class DashboardBot(val id: String, val name: String, val status: String, val icon: String?)
-data class DashboardMessage(val title: String, val detail: String, val level: String, val source: String)
+data class DashboardMessage(val title: String, val detail: String, val level: String, val source: String, val category: String = "sistem")
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit, private val messagesLoadedValue: () -> Boolean, private val reloadAction: () -> Unit) {
+ @JavascriptInterface fun notificationsLoaded(): Boolean = messagesLoadedValue()
+ @JavascriptInterface fun refreshData() { webView.post { reloadAction() } }
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
  @JavascriptInterface fun selectBot(index: Int) { webView.post { selectBotAction(index) } }
  @JavascriptInterface fun profileUser(): String = userName.ifBlank { "Pengguna" }
@@ -113,6 +115,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
  @JavascriptInterface fun notificationDetail(index: Int): String = dashboardMessages().getOrNull(index)?.detail?.let { formatServerTimestamp(it) }.orEmpty()
  @JavascriptInterface fun notificationLevel(index: Int): String = dashboardMessages().getOrNull(index)?.level.orEmpty()
  @JavascriptInterface fun notificationSource(index: Int): String = dashboardMessages().getOrNull(index)?.source.orEmpty()
+ @JavascriptInterface fun notificationCategory(index: Int): String = dashboardMessages().getOrNull(index)?.category.orEmpty()
  @JavascriptInterface fun dashboardError(): String = dashboardErrorValue()
  @JavascriptInterface fun dashboardUptime(): String = dashboardUptimeValue()
  @JavascriptInterface fun profileRole(): String = profileRole.ifBlank { "Pengguna" }
@@ -123,13 +126,15 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardBots: List<DashboardBot> = emptyList(), dashboardMessages: List<DashboardMessage> = emptyList(), dashboardError: String = "", dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardBots: List<DashboardBot> = emptyList(), dashboardMessages: List<DashboardMessage> = emptyList(), dashboardError: String = "", dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}, messagesLoaded: Boolean = false, reload: () -> Unit = {}) {
  // The WebView bridge survives recompositions, so expose the latest values through state providers.
  val latestBotStatuses = androidx.compose.runtime.rememberUpdatedState(dashboardBotStatuses)
  val latestBots = androidx.compose.runtime.rememberUpdatedState(dashboardBots)
  val latestMessages = androidx.compose.runtime.rememberUpdatedState(dashboardMessages)
  val latestDashboardError = androidx.compose.runtime.rememberUpdatedState(dashboardError)
  val latestUptime = androidx.compose.runtime.rememberUpdatedState(dashboardUptime)
+ val latestLoaded = androidx.compose.runtime.rememberUpdatedState(messagesLoaded)
+ val latestReload = androidx.compose.runtime.rememberUpdatedState(reload)
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -145,11 +150,16 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
      view.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
     }
    }
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestBots.value }, { latestMessages.value }, { latestUptime.value }, { latestDashboardError.value }, logout), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestBots.value }, { latestMessages.value }, { latestUptime.value }, { latestDashboardError.value }, logout, { latestLoaded.value }, { latestReload.value() }), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { webView ->
-  webView.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
+  // Nilai harus dibaca di sini; tanpa itu Compose tidak menjalankan ulang blok ini saat data masuk.
+  val stamp = listOf(dashboardBots, dashboardMessages, dashboardError, dashboardUptime, messagesLoaded).hashCode()
+  if (webView.tag != stamp) {
+   webView.tag = stamp
+   webView.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
+  }
  })
 }
 
@@ -177,13 +187,16 @@ fun App() {
  var dashboardMessages by remember { mutableStateOf(emptyList<DashboardMessage>()) }
  var dashboardError by remember { mutableStateOf("") }
  var dashboardUptime by remember { mutableStateOf("—") }
+ var messagesLoaded by remember { mutableStateOf(false) }
+ var reloadKey by remember { mutableIntStateOf(0) }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
   connectionUrl = prefs.getString("connection_url", "") ?: ""
   localDiagnostics = prefs.getString("diagnostic_logs", "") ?: ""
  }
- LaunchedEffect(page, connectionUrl, apiToken, role) {
-  if (page !in listOf("Home", "Log") || role == "Demo" || connectionUrl.isBlank() || apiToken.isBlank()) {
+ LaunchedEffect(page, connectionUrl, apiToken, role, reloadKey) {
+  if (role == "Demo" || connectionUrl.isBlank() || apiToken.isBlank()) {
+   messagesLoaded = false
    dashboardBotStatuses = emptyList()
    dashboardBots = emptyList()
    dashboardMessages = emptyList()
@@ -191,6 +204,7 @@ fun App() {
    dashboardUptime = "—"
    return@LaunchedEffect
   }
+  if (page !in listOf("Home", "Log", "Profil")) return@LaunchedEffect
   while (true) {
    try {
     val response = ControlCenterApi.botStatus(connectionUrl, apiToken)
@@ -216,8 +230,9 @@ fun App() {
     val array = response.optJSONArray("notifications") ?: org.json.JSONArray()
     dashboardMessages = (0 until array.length()).mapNotNull { index ->
      val item = array.optJSONObject(index) ?: return@mapNotNull null
-     DashboardMessage(item.optString("message", item.optString("operation", "Aktivitas server")), item.optString("created_at", "Waktu tidak tersedia"), item.optString("level", "info"), item.optString("source", "server"))
+     DashboardMessage(item.optString("message", item.optString("operation", "Aktivitas server")), item.optString("created_at", "Waktu tidak tersedia"), item.optString("level", "info"), item.optString("source", "server"), item.optString("category", "sistem"))
     }
+    messagesLoaded = true
    }
    kotlinx.coroutines.delay(15000)
   }
@@ -260,17 +275,18 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(dashboardBotStatuses = dashboardBotStatuses, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Home" -> DashboardWebView(dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
        "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
-       "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
        "Diagnostics" -> DiagnosticsScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, localDiagnostics) { page = if (role == "Setup") "Setup" else "Home" }
-       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, profileUsername = user, dashboardBotStatuses = dashboardBotStatuses, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "notif" -> "Home"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
+       "Profil" -> DashboardWebView(startPage = "profile", userName = displayName.ifBlank { user }, profileRole = role, profilePhotoBase64 = profilePhotoBase64, accountId = accountId, createdAt = createdAt, profileUsername = user, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "home" -> "Home"; "profile" -> "Profil"; "notif" -> "Notifikasi"; "users" -> if (role == "Owner") "UserManagement" else "Profil"; "api" -> if (role == "Demo") "Koneksi" else "Profil"; "test" -> if (role == "Demo" || role == "Owner") "DemoTest" else "Profil"; "create" -> if (role == "Demo") "DemoCreateAccount" else "Profil"; "account" -> "AccountSettings"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } }, logout = { page = "Login"; role = ""; user = ""; pass = ""; apiToken = ""; setupToken = ""; profilePhotoBase64 = ""; accountId = ""; createdAt = "" })
+       "Notifikasi" -> Notifications(connectionUrl, apiToken, role == "Demo", onCleared = { dashboardMessages = emptyList() }) { page = "Profil" }
        "Radio" -> RadioPage()
        "Setup" -> SetupHome(openConnection = { page = "Koneksi" }, openAccounts = { page = "UserManagement" }, openDiagnostics = { page = "Diagnostics" }, openMonitor = { page = "BotMonitor" }, logout = { page = "Login"; role = ""; user = ""; pass = ""; setupToken = "" })
        "UserManagement" -> if (role == "Demo") DemoCreateAccountScreen { page = "Profil" } else UserManagementScreen(connectionUrl, apiToken, role == "Setup", SETUP_PIN) { page = if (role == "Setup") "Setup" else "Profil" }
-       "DemoTest" -> SystemTestScreen(connectionUrl, apiToken, role == "Demo", availableBots) { page = "Profil" }
+       "DemoTest" -> SystemTestScreen(connectionUrl, apiToken, role == "Demo", bots) { page = "Profil" }
        "DemoCreateAccount" -> DemoCreateAccountScreen { page = "Profil" }
        "AccountSettings" -> AccountSettingsScreen(
         baseUrl = connectionUrl, token = apiToken, username = user,
@@ -296,7 +312,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Notifikasi", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") availableBots else when (bot) {
@@ -761,12 +777,15 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  } }
 }
 
-@Composable fun Notifications(baseUrl: String, token: String) {
+@Composable fun Notifications(baseUrl: String, token: String, demoMode: Boolean, onCleared: () -> Unit, back: () -> Unit) {
+ var clearing by remember { mutableStateOf(false) }
+ var confirmClear by remember { mutableStateOf(false) }
  var logs by remember { mutableStateOf(emptyList<org.json.JSONObject>()) }
  var loading by remember { mutableStateOf(true) }
  var error by remember { mutableStateOf("") }
  val scope = rememberCoroutineScope()
  suspend fun refresh() {
+  if (demoMode) { loading = false; return }
   loading = true; error = ""
   try {
    require(baseUrl.isNotBlank() && token.isNotBlank()) { "Sesi backend tidak tersedia. Silakan login ulang." }
@@ -783,8 +802,9 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   }
  }
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
-  item { Header("Notifikasi", "Setiap perubahan status bot tampil sebagai notifikasi terpisah") }
-  item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else "${logs.size} event server", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
+  item { Header("Notifikasi", "Kejadian 7 hari terakhir", showBrand = false, onBack = back) }
+  item { OutlinedButton(onClick = { confirmClear = true }, enabled = !demoMode && !clearing && logs.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp)) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text(if (clearing) "Menghapus..." else "Hapus Semua") } }
+  item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else if (error.isNotBlank()) "Gagal memuat" else "${logs.size} notifikasi", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
   if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
   if (!loading && error.isBlank() && logs.isEmpty()) item { Text("Tidak ada notifikasi.", color = MUTED, modifier = Modifier.padding(17.dp)) }
   items(logs.size) { index ->
@@ -806,6 +826,18 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    }
   }
  }
+ if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Hapus semua notifikasi?") },
+  text = { Text("Notifikasi dihapus dari server untuk semua pengguna. Log diagnostik tetap ada.") },
+  dismissButton = { TextButton2("Batal") { confirmClear = false } },
+  confirmButton = { TextButton2("Hapus Semua") {
+   confirmClear = false
+   scope.launch {
+    clearing = true
+    try { ControlCenterApi.clearNotifications(baseUrl, token); logs = emptyList(); error = ""; onCleared() }
+    catch (e: Exception) { error = e.message ?: "Notifikasi gagal dihapus." }
+    finally { clearing = false }
+   }
+  } })
 }
 @Composable fun RadioPage() {
  Column(Modifier.fillMaxSize()) {
@@ -918,34 +950,19 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var message by remember { mutableStateOf("") }
  var success by remember { mutableStateOf(false) }
  var saving by remember { mutableStateOf(false) }
- var cropZoom by remember { mutableFloatStateOf(1f) }
- var cropX by remember { mutableFloatStateOf(0f) }
- var cropY by remember { mutableFloatStateOf(0f) }
+ var cropSource by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
  val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-  if (uri != null) { selectedPhoto = uri; selectedPhotoBase64 = null; cropZoom = 1f; cropX = 0f; cropY = 0f; message = "" }
+  if (uri != null) { selectedPhoto = uri; message = "" }
  }
- LaunchedEffect(selectedPhoto, cropZoom, cropX, cropY) {
-  val uri = selectedPhoto
-  if (uri != null) {
-   selectedPhotoBase64 = runCatching {
-    val input = context.contentResolver.openInputStream(uri) ?: error("Foto tidak dapat dibaca.")
-    val orientation = input.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL) }
-    val decoded = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: error("Foto tidak dapat dibaca.")
-    val matrix = android.graphics.Matrix().apply {
-     when (orientation) { android.media.ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f); android.media.ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f); android.media.ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f); android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f,1f); android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f,-1f) }
-    }
-    val upright = if (orientation != android.media.ExifInterface.ORIENTATION_NORMAL && orientation != android.media.ExifInterface.ORIENTATION_UNDEFINED) android.graphics.Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true) else decoded
-    val side = (minOf(upright.width,upright.height) / cropZoom).toInt().coerceAtLeast(1)
-    val maxX = (upright.width-side).coerceAtLeast(0); val maxY = (upright.height-side).coerceAtLeast(0)
-    val left = ((maxX/2f) + cropX*maxX/2f).toInt().coerceIn(0,maxX); val top = ((maxY/2f) + cropY*maxY/2f).toInt().coerceIn(0,maxY)
-    val square = android.graphics.Bitmap.createBitmap(upright,left,top,side,side)
-    val ratio = minOf(1f,512f/side.toFloat())
-    val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(square,(side*ratio).toInt().coerceAtLeast(1),(side*ratio).toInt().coerceAtLeast(1),true) else square
-    var quality = 82; var bytes: ByteArray
-    do { val output = java.io.ByteArrayOutputStream(); bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,output); bytes=output.toByteArray(); quality-=8 } while(bytes.size>450_000 && quality>=50)
-    require(bytes.size<=512_000) { "Ukuran foto terlalu besar. Pilih foto lain." }
-    Base64.encodeToString(bytes,Base64.NO_WRAP)
-   }.getOrElse { error -> message=error.message ?: "Foto tidak dapat diproses."; null }
+ LaunchedEffect(selectedPhoto) {
+  val uri = selectedPhoto ?: return@LaunchedEffect
+  runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadUprightBitmap(context, uri) } }
+   .onSuccess { cropSource = it }
+   .onFailure { message = it.message ?: "Foto tidak dapat diproses."; success = false; selectedPhoto = null }
+ }
+ cropSource?.let { source ->
+  PhotoCropDialog(source, onCancel = { cropSource = null; selectedPhoto = null }) { encoded ->
+   selectedPhotoBase64 = encoded; cropSource = null; selectedPhoto = null
   }
  }
  val photoBitmap = remember(selectedPhoto, selectedPhotoBase64, currentPhotoBase64) {
@@ -961,16 +978,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
     if (photoBitmap != null) Image(photoBitmap, contentDescription = "Foto profil", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else Icon(Icons.Default.Person, null, tint = MUTED, modifier = Modifier.size(54.dp))
    }
-   OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhoto == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
-   if (selectedPhoto != null) {
-    Text("Sesuaikan foto", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
-    Text("Perbesar / perkecil", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..3f)
-    Text("Geser posisi horizontal", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f)
-    Text("Geser posisi vertikal", color = MUTED, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f)
-   }
+   OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text(if (selectedPhotoBase64 == null) "Pilih Foto Profil" else "Ganti Foto Profil") }
    Text("Nama Tampilan", modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
    OutlinedTextField(value = editedName, onValueChange = { editedName = it; message = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Masukkan nama tampilan") }, supportingText = { Text("Nama yang terlihat di profil. Username login dengan 4 angka di belakang tidak berubah.") })
    Divider(color = CARD2)
@@ -1028,6 +1036,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  var backendDetail by remember { mutableStateOf("Tes koneksi backend untuk memulai.") }
  var botItems by remember { mutableStateOf(emptyList<BotRuntimeItem>()) }
  var botError by remember { mutableStateOf("") }
+ var uptime by remember { mutableStateOf("—") }
  var loading by remember { mutableStateOf(false) }
  val scope = rememberCoroutineScope()
  suspend fun refreshStatus() {
@@ -1048,6 +1057,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   try {
    if (token.isBlank()) throw IllegalStateException("Sesi login tidak tersedia. Silakan login ulang.")
    val response = ControlCenterApi.botStatus(baseUrl, token)
+   uptime = response.optLong("uptime_seconds", -1L).let { if (it < 0) "—" else formatDashboardUptime(it) }
    val array = response.optJSONArray("bots") ?: org.json.JSONArray()
    botItems = (0 until array.length()).mapNotNull { index ->
     val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -1056,6 +1066,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
    botError = if (botItems.isEmpty()) "Backend belum mengirim data status bot." else ""
   } catch (e: Exception) {
    botItems = emptyList()
+   uptime = "—"
    botError = e.message ?: "Gagal membaca status bot."
   } finally { loading = false }
  }
@@ -1068,8 +1079,9 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
    Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(18.dp)).border(1.dp, CARD2, RoundedCornerShape(18.dp)).padding(16.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Cloud, null, tint = CYAN); Spacer(Modifier.width(10.dp)); Text("Jaringan Backend", fontWeight = FontWeight.Bold, fontSize = 16.sp); Spacer(Modifier.weight(1f)); Text(backendState, color = if (backendState == "Terhubung") GREEN else MUTED, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
     Spacer(Modifier.height(8.dp)); Text(backendDetail, color = MUTED, fontSize = 12.sp)
+    Text("Uptime API: " + if (backendState == "Terhubung") uptime else "—", color = MUTED, fontSize = 12.sp)
    }
-   Row(verticalAlignment = Alignment.CenterVertically) { Text("Koneksi Bot", fontSize = 17.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.weight(1f)); Text("${botItems.size} bot terdaftar", color = MUTED, fontSize = 11.sp) }
+   Row(verticalAlignment = Alignment.CenterVertically) { Text("Koneksi Bot", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
    if (botItems.isEmpty()) {
     Column(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).padding(16.dp)) { Text(if (demoMode) "Mode Demo" else "Status belum tersedia", fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(5.dp)); Text(botError.ifBlank { "Menunggu hasil pemeriksaan..." }, color = MUTED, fontSize = 12.sp) }
    } else {
@@ -1079,7 +1091,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
      Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(16.dp)).border(1.dp, CARD2, RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(40.dp).background(color.copy(alpha = .14f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.SmartToy, null, tint = color) }
       Spacer(Modifier.width(11.dp))
-      Column(Modifier.weight(1f)) { Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(label, color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp); if (item.detail.isNotBlank()) Text(item.detail, color = MUTED, fontSize = 10.sp) }
+      Column(Modifier.weight(1f)) { Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(label, color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp); if (item.status != "online" && item.detail.isNotBlank()) Text(item.detail, color = MUTED, fontSize = 10.sp) }
      }
     }
    }
@@ -1090,7 +1102,16 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  }
 }
 @Composable fun SystemTestScreen(baseUrl: String, token: String, demoMode: Boolean, botNames: List<String>, back: () -> Unit) {
- val systems = remember(botNames) { listOf("Koneksi API") + botNames.distinct() }
+ var serverBots by remember { mutableStateOf(emptyList<String>()) }
+ var listError by remember { mutableStateOf("") }
+ LaunchedEffect(baseUrl, token, demoMode) {
+  if (demoMode) return@LaunchedEffect
+  try {
+   val array = ControlCenterApi.botStatus(baseUrl, token).getJSONArray("bots")
+   serverBots = (0 until array.length()).map { array.getJSONObject(it).getString("name") }
+  } catch (e: Exception) { listError = e.message ?: "Daftar bot tidak dapat dimuat." }
+ }
+ val systems = listOf("Koneksi API") + (if (demoMode) botNames else serverBots).distinct()
  val results = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
  var allResult by remember { mutableStateOf("") }
  var loading by remember { mutableStateOf("") }
@@ -1098,10 +1119,10 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  val prefs = LocalContext.current.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE)
  fun persistResults() {
   val editor = prefs.edit().putString("test_updated_at", java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale("id", "ID")).format(java.util.Date()))
-  val checkedCount = systems.count { results.containsKey(it) }
+  val checkedCount = results.keys.count { results.containsKey(it) }
   val checkStatus = when {
    checkedCount == 0 -> "Belum diperiksa"
-   checkedCount == systems.size -> "Sudah diperiksa"
+   checkedCount >= systems.size -> "Sudah diperiksa"
    else -> "Sebagian diperiksa"
   }
   editor.putString("test_status", checkStatus)
@@ -1113,6 +1134,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   "offline" -> "OFFLINE"
   "reconnecting" -> "MENYAMBUNG ULANG"
   "starting" -> "MEMULAI"
+  "connecting" -> "MENGHUBUNGKAN"
   else -> "BELUM DIKETAHUI"
  }
 
@@ -1121,7 +1143,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
   if (baseUrl.isBlank()) return "Gagal • alamat API belum diatur"
   if (name == "Koneksi API") {
    val health = ControlCenterApi.health(baseUrl)
-   return if (health.optString("status") == "online") "ONLINE • API merespons" else "GAGAL • API tidak online"
+   return if (health.optString("status") == "online") "ONLINE" else "GAGAL • API tidak online"
   }
   val response = ControlCenterApi.botStatus(baseUrl, token)
   val items = response.optJSONArray("bots") ?: return "BELUM DIKETAHUI • data bot kosong"
@@ -1130,7 +1152,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
    if (item.optString("name").trim().replace(Regex("\\s+"), " ").equals(name.trim().replace(Regex("\\s+"), " "), ignoreCase = true)) {
     val status = item.optString("status", "unknown")
     val detail = item.optString("detail")
-    return statusLabel(status) + if (detail.isNotBlank()) " • " + detail else ""
+    return statusLabel(status) + if (status != "online" && detail.isNotBlank()) " • " + detail else ""
    }
   }
   return "BELUM DIKETAHUI • bot tidak ditemukan"
@@ -1139,6 +1161,7 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
  Column(Modifier.fillMaxSize().background(BG)) {
   Header("Tes Sistem", if (demoMode) "Simulasi layanan • Mode Demo" else "Pemeriksaan langsung dari backend", showBrand = false, onBack = back)
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+   if (listError.isNotBlank()) Text(listError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
    systems.forEach { name ->
     Row(Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(17.dp)).border(1.dp, CARD2, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
      Box(Modifier.size(42.dp).background(PURPLE.copy(alpha = .16f), CircleShape), contentAlignment = Alignment.Center) {
@@ -1166,6 +1189,10 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
    Button(enabled = loading.isEmpty(), onClick = {
     scope.launch {
      loading = "all"
+     val targets = if (demoMode) systems else listOf("Koneksi API") + runCatching {
+      val array = ControlCenterApi.botStatus(baseUrl, token).getJSONArray("bots")
+      (0 until array.length()).map { array.getJSONObject(it).getString("name") }.also { serverBots = it; listError = "" }
+     }.getOrDefault(serverBots)
      if (demoMode) {
       systems.forEach { results[it] = "Simulasi berhasil • sistem tetap offline" }
       allResult = "Semua tes simulasi selesai. Tidak ada koneksi atau perintah yang dikirim."
@@ -1174,13 +1201,13 @@ private data class BotRuntimeItem(val key: String, val name: String, val status:
       val botResult = runCatching { ControlCenterApi.botStatus(baseUrl, token) }
       if (botResult.isSuccess) {
        val items = botResult.getOrThrow().optJSONArray("bots")
-       systems.filter { it != "Koneksi API" }.forEach { name ->
+       targets.filter { it != "Koneksi API" }.forEach { name ->
         val item = (0 until (items?.length() ?: 0)).mapNotNull { items?.optJSONObject(it) }.firstOrNull { it.optString("name").trim().replace(Regex("\\s+"), " ").equals(name.trim().replace(Regex("\\s+"), " "), ignoreCase = true) }
-        results[name] = if (item == null) "BELUM DIKETAHUI • bot tidak ditemukan" else statusLabel(item.optString("status")) + item.optString("detail").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+        results[name] = if (item == null) "BELUM DIKETAHUI • bot tidak ditemukan" else statusLabel(item.optString("status")) + item.optString("detail").takeIf { item.optString("status") != "online" && it.isNotBlank() }?.let { " • $it" }.orEmpty()
        }
        allResult = "Pemeriksaan selesai. Status ditampilkan sesuai respons backend."
       } else {
-       systems.filter { it != "Koneksi API" }.forEach { results[it] = "GAGAL • " + (botResult.exceptionOrNull()?.message ?: "Status bot tidak dapat diambil") }
+       targets.filter { it != "Koneksi API" }.forEach { results[it] = "GAGAL • " + (botResult.exceptionOrNull()?.message ?: "Status bot tidak dapat diambil") }
        allResult = "API diperiksa; status bot gagal diambil. Periksa koneksi atau sesi login."
       }
      }
