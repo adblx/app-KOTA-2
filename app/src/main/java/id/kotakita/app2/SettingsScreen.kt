@@ -25,9 +25,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 
@@ -59,8 +62,13 @@ private fun Picker(label: String, value: String, options: List<Pair<String, Stri
 /** Menampilkan gambar/GIF; GIF bergerak pada Android 9 ke atas. */
 @Composable
 private fun MediaPreview(bytes: ByteArray) {
+    val ratio = remember(bytes) {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outHeight > 0) bounds.outWidth.toFloat() / bounds.outHeight else 16f / 9f
+    }
     AndroidView(
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+        modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
         update = { view ->
             if (view.tag !== bytes) {
@@ -81,16 +89,18 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val id = feature.getString("id")
-    val fields = remember(feature) {
+    val fields = remember(id) {
         feature.getJSONArray("fields").let { array -> (0 until array.length()).map { array.getJSONObject(it) } }
     }
-    val values = remember(feature) {
+    val values = remember(id) {
         mutableStateMapOf<String, Any>().apply { fields.forEach { put(it.getString("key"), it.get("value")) } }
     }
-    var media by remember(feature) { mutableStateOf(feature.optString("media")) }
-    var mediaChanged by remember(feature) { mutableStateOf(false) }
-    var preview by remember(feature) { mutableStateOf<ByteArray?>(null) }
-    var message by remember(feature) { mutableStateOf("") }
+    var newMedia by remember(id) { mutableStateOf<String?>(null) } // null = tidak diubah, "" = dihapus
+    var savedMedia by remember(id) { mutableStateOf(feature.optBoolean("saved_media")) }
+    var preview by remember(id) { mutableStateOf<ByteArray?>(null) }
+    var previewText by remember(id) { mutableStateOf("") }
+    var previewStatus by remember(id) { mutableStateOf("") }
+    var message by remember(id) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -109,18 +119,28 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
                         Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
                     }
                 }
-            }.onSuccess { media = it; mediaChanged = true; message = "Belum disimpan." }
+            }.onSuccess { newMedia = it; message = "Belum disimpan." }
                 .onFailure { message = it.message ?: "File tidak dapat dibaca." }
         }
     }
 
-    if (feature.getBoolean("has_media")) LaunchedEffect(media) {
-        preview = null
-        if (media.isNotBlank()) {
-            runCatching {
-                val result = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/welcome/preview", "POST", JSONObject().put("media", media), token)
-                Base64.decode(result.getString("image"), Base64.DEFAULT)
-            }.onSuccess { preview = it }.onFailure { message = it.message ?: "Preview gagal dibuat." }
+    // Preview digambar server, diperbarui setiap isian atau gambar berubah.
+    if (feature.optBoolean("preview")) LaunchedEffect(id, values.toMap(), newMedia) {
+        delay(700)
+        previewStatus = "Memuat preview..."
+        try {
+            val body = JSONObject().put("values", JSONObject(values.toMap()))
+            newMedia?.let { body.put("media", it) }
+            val result = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/$id/preview", "POST", body, token)
+            previewText = result.optString("text").replace("**", "")
+            val image = result.optString("image")
+            preview = if (image.isBlank()) null else Base64.decode(image, Base64.DEFAULT)
+            previewStatus = ""
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            preview = null
+            previewStatus = e.message ?: "Preview gagal dibuat."
         }
     }
 
@@ -142,18 +162,19 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
         }
     }
     if (feature.getBoolean("has_media")) {
+        val hasImage = newMedia?.isNotBlank() ?: savedMedia
+        Text(feature.optString("media_hint"), color = PAGE_MUTED, fontSize = 11.sp)
         OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (media.isBlank()) "Tambah Gambar / GIF" else "Ganti Gambar / GIF")
+            Text(if (hasImage) "Ganti Gambar" else "Tambah Gambar")
         }
-        if (media.isNotBlank()) TextButton(onClick = { media = ""; mediaChanged = true; message = "Belum disimpan." }) {
-            Text("Hapus gambar")
-        }
+        if (hasImage) TextButton(onClick = { newMedia = ""; message = "Belum disimpan." }) { Text("Hapus gambar") }
+    }
+    if (feature.optBoolean("preview")) {
         Text("Preview", fontWeight = FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(PAGE_CARD, RoundedCornerShape(14.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            var text = values["message"] as String
-            if (!text.contains("{nama}")) text += " {nama}"
-            Text(text.replace("{nama}", "@Nama Member").replace("{server}", "KOTA KITA").replace("**", ""), fontSize = 13.sp)
+            if (previewText.isNotBlank()) Text(previewText, fontSize = 13.sp)
             preview?.let { MediaPreview(it) }
+            if (previewStatus.isNotBlank()) Text(previewStatus, color = PAGE_MUTED, fontSize = 11.sp)
         }
     }
     Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
@@ -161,10 +182,11 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
             busy = true
             try {
                 val body = JSONObject().put("values", JSONObject(values.toMap()))
-                if (mediaChanged) body.put("media", media)
+                newMedia?.let { body.put("media", it) }
                 ControlCenterApi.request(baseUrl, "$CAMAT_PATH/$id", "PUT", body, token)
+                newMedia?.let { savedMedia = it.isNotBlank() }
+                newMedia = null
                 message = "Tersimpan di server."
-                mediaChanged = false
                 onSaved()
             } catch (e: Exception) {
                 message = e.message ?: "Gagal menyimpan."
@@ -172,6 +194,78 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
         }
     }) { Text(if (busy) "Menyimpan..." else "Simpan") }
     if (message.isNotBlank()) Text(message, color = PAGE_MUTED, fontSize = 12.sp)
+}
+
+/** Membuat beberapa role sekaligus dengan permission yang sama. */
+@Composable
+private fun RoleBatchForm(baseUrl: String, token: String, feature: JSONObject) {
+    val scope = rememberCoroutineScope()
+    val permissions = remember {
+        feature.getJSONArray("permissions").let { array -> (0 until array.length()).map { array.getJSONObject(it) } }
+    }
+    var names by remember { mutableStateOf("") }
+    val selected = remember { mutableStateListOf<String>() }
+    var history by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    val list = names.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            try {
+                val jobs = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/role-jobs", token = token).getJSONArray("jobs")
+                history = (0 until jobs.length()).joinToString("\n\n") {
+                    val job = jobs.getJSONObject(it)
+                    formatServerTimestamp(job.getString("created_at")) + " • " + job.getString("status") + "\n" + job.getString("result")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                history = e.message ?: "Riwayat tidak dapat dimuat."
+            }
+            delay(5000)
+        }
+    }
+
+    Text(feature.getString("hint"), color = PAGE_MUTED, fontSize = 11.sp)
+    OutlinedTextField(names, { names = it; message = "" }, label = { Text("Nama role (satu per baris)") },
+        modifier = Modifier.fillMaxWidth(), minLines = 4)
+    Text("Permission", fontWeight = FontWeight.Bold)
+    permissions.forEach { permission ->
+        val key = permission.getString("key")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = key in selected, onCheckedChange = { if (it) selected.add(key) else selected.remove(key) })
+            Text(permission.getString("label"), fontSize = 13.sp)
+        }
+    }
+    Button(enabled = !busy && list.isNotEmpty(), onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Buat ${list.size} Role")
+    }
+    if (message.isNotBlank()) Text(message, color = PAGE_MUTED, fontSize = 12.sp)
+    if (history.isNotBlank()) Text(history, color = PAGE_MUTED, fontSize = 11.sp)
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Buat ${list.size} role di Discord?") },
+        text = { Text(list.joinToString(", ") + "\n\n${selected.size} permission untuk setiap role.") },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                scope.launch {
+                    busy = true
+                    try {
+                        val body = JSONObject().put("names", JSONArray(list)).put("permissions", JSONArray(selected.toList()))
+                        ControlCenterApi.request(baseUrl, "$CAMAT_PATH/role-jobs", "POST", body, token)
+                        names = ""
+                        message = "Dikirim ke Pak Camat."
+                    } catch (e: Exception) {
+                        message = e.message ?: "Gagal mengirim."
+                    } finally { busy = false }
+                }
+            }) { Text("Buat") }
+        }
+    )
 }
 
 @Composable
@@ -213,7 +307,10 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
                 Picker("Fitur", features.firstOrNull { it.getString("id") == featureId }?.getString("name") ?: "Pilih fitur",
                     features.map { it.getString("id") to it.getString("name") }) { featureId = it }
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->
-                    key(featureId) { FeatureForm(baseUrl, token, feature) { scope.launch { loadFeatures() } } }
+                    key(featureId) {
+                        if (feature.optString("kind") == "role_batch") RoleBatchForm(baseUrl, token, feature)
+                        else FeatureForm(baseUrl, token, feature) { scope.launch { loadFeatures() } }
+                    }
                 }
             } else if (botId.isNotBlank()) {
                 Text("Pengaturan bot ini belum tersedia.", color = PAGE_MUTED)
