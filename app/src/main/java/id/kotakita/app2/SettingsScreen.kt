@@ -16,6 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -319,6 +320,102 @@ private fun HelpItem(title: String, explanation: String, example: String) {
 
 private val EMBED_COLORS = listOf("#5865F2", "#57F287", "#FEE75C", "#ED4245", "#EB459E", "#FFFFFF")
 
+/** Isi satu tombol di bawah pesan embed. */
+private data class ButtonDraft(
+    val label: String = "",
+    val style: String = "blue",
+    val action: String = "reply",
+    val text: String = "",
+    val url: String = "",
+    val roles: List<String> = emptyList(),
+    val channelId: String = "",
+) {
+    val complete get() = label.isNotBlank() && when (action) {
+        "reply" -> text.isNotBlank()
+        "link" -> url.startsWith("https://") || url.startsWith("http://")
+        "role_add" -> roles.isNotEmpty() && channelId.isNotBlank()
+        else -> true
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("label", label).put("style", style).put("action", action)
+        .put("text", text).put("url", url).put("roles", org.json.JSONArray(roles)).put("channel_id", channelId)
+
+    companion object {
+        fun from(item: JSONObject): ButtonDraft {
+            val roles = item.optJSONArray("roles")
+            return ButtonDraft(item.optString("label"), item.optString("style", "blue"), item.optString("action"),
+                item.optString("text"), item.optString("url"),
+                if (roles == null) emptyList() else (0 until roles.length()).map { roles.getString(it) },
+                item.optString("channel_id"))
+        }
+    }
+}
+
+private val BUTTON_ACTIONS = listOf("reply" to "Balasan pribadi", "role_add" to "Pasang role (perlu verifikasi)",
+    "role_remove" to "Lepas role", "link" to "Buka link")
+private val BUTTON_STYLES = listOf("blue" to "#5865F2", "grey" to "#4E5058", "green" to "#248046", "red" to "#DA373C")
+
+@Composable
+private fun ButtonsEditor(
+    buttons: List<ButtonDraft>, channels: List<Pair<String, String>>, roles: List<Pair<String, String>>,
+    onChange: (List<ButtonDraft>) -> Unit,
+) {
+    Text("Tombol", fontWeight = FontWeight.Bold)
+    buttons.forEachIndexed { index, button ->
+        fun update(value: ButtonDraft) = onChange(buttons.mapIndexed { i, old -> if (i == index) value else old })
+        Column(Modifier.fillMaxWidth().background(PAGE_CARD, RoundedCornerShape(12.dp)).padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tombol ${index + 1}", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { onChange(buttons.filterIndexed { i, _ -> i != index }) }) { Text("Hapus") }
+            }
+            OutlinedTextField(button.label, { update(button.copy(label = it.take(80))) }, label = { Text("Teks tombol") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Picker("Fungsi", BUTTON_ACTIONS.firstOrNull { it.first == button.action }?.second ?: "Pilih fungsi",
+                BUTTON_ACTIONS) { update(button.copy(action = it)) }
+            if (button.action != "link") Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BUTTON_STYLES.forEach { (name, hex) ->
+                    Box(Modifier.size(32.dp).background(hexColor(hex), RoundedCornerShape(16.dp))
+                        .clickable { update(button.copy(style = name)) }, contentAlignment = Alignment.Center) {
+                        if (button.style == name) Icon(Icons.Default.Check, "Dipilih", tint = Color.White)
+                    }
+                }
+            }
+            when (button.action) {
+                "reply" -> OutlinedTextField(button.text, { update(button.copy(text = it.take(1800))) },
+                    label = { Text("Isi balasan") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                "link" -> OutlinedTextField(button.url, { update(button.copy(url = it.trim())) },
+                    label = { Text("Alamat link (https://...)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                "role_add" -> {
+                    Picker("Channel verifikasi", channels.firstOrNull { it.first == button.channelId }?.second
+                        ?: "Pilih channel khusus staf", channels) { update(button.copy(channelId = it)) }
+                    Text("Role yang boleh diminta", color = PAGE_MUTED, fontSize = 11.sp)
+                    if (roles.isEmpty()) Text("Daftar role muncul setelah Pak Camat online.", color = PAGE_MUTED, fontSize = 11.sp)
+                    roles.forEach { (id, name) ->
+                        fun toggle() = update(button.copy(roles = if (id in button.roles) button.roles - id else button.roles + id))
+                        Row(Modifier.fillMaxWidth().clickable { toggle() }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = id in button.roles, onCheckedChange = { toggle() })
+                            Text(name, fontSize = 13.sp)
+                        }
+                    }
+                }
+                "role_remove" -> Text("Member memilih dari role miliknya. Role staf, role kasus, dan role " +
+                    "ber-izin moderasi tidak bisa dilepas.", color = PAGE_MUTED, fontSize = 11.sp)
+            }
+        }
+    }
+    OutlinedButton(enabled = buttons.size < 25, onClick = { onChange(buttons + ButtonDraft()) },
+        modifier = Modifier.fillMaxWidth()) { Text("Tambah Tombol") }
+}
+
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Text(label, fontSize = 13.sp)
+    }
+}
+
 /** Menyusun pesan lalu meminta Pak Camat mengirimnya, atau mengedit pesan lewat link. */
 @Composable
 private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editMode: Boolean) {
@@ -356,8 +453,15 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
                 .onFailure { message = it.message ?: "File tidak dapat dibaca." }
         }
     }
+    var roles by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var buttons by remember { mutableStateOf(emptyList<ButtonDraft>()) }
+    var buttonsLocked by remember { mutableStateOf(false) } // pesan punya tombol dari fitur lain
+    var voting by remember { mutableStateOf(false) }
+    var useThread by remember { mutableStateOf(false) }
+    var threadName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    val extrasComplete = (!useEmbed || buttons.all { it.complete }) && (editMode || !useThread || threadName.isNotBlank())
     val channelName = channels.firstOrNull { it.first == channelId }?.second
     val validColor = Regex("#[0-9a-fA-F]{6}").matches(color)
     val plainBytes = remember(media) { if (media.isBlank()) null else Base64.decode(media, Base64.DEFAULT) }
@@ -377,10 +481,16 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
         }
     }
 
-    if (!editMode) LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         while (true) {
             try {
-                val list = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", token = token).getJSONArray("channels")
+                val info = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", token = token)
+                info.optJSONArray("roles")?.let { found ->
+                    roles = (0 until found.length()).map {
+                        found.getJSONObject(it).getString("id") to found.getJSONObject(it).getString("name")
+                    }
+                }
+                val list = info.getJSONArray("channels")
                 channels = (0 until list.length()).map {
                     val item = list.getJSONObject(it)
                     val category = item.getString("category")
@@ -434,6 +544,10 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
                 media = ""; overlay = ""; icon = ""
                 keepIcon = data.getBoolean("has_footer_icon")
                 oldIcon = data.optString("footer_icon").takeIf { it.isNotBlank() }?.let { Base64.decode(it, Base64.DEFAULT) }
+                val found = data.optJSONArray("buttons")
+                buttons = if (found == null) emptyList()
+                    else (0 until found.length()).map { ButtonDraft.from(found.getJSONObject(it)) }
+                buttonsLocked = data.optBoolean("buttons_locked")
                 loadedLink = target; message = ""
             } catch (e: CancellationException) {
                 throw e
@@ -520,6 +634,18 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
             modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
     }
 
+    if (useEmbed) {
+        if (editMode && buttonsLocked) Text("Pesan ini punya tombol dari fitur lain, jadi tombolnya tidak diubah.",
+            color = PAGE_MUTED, fontSize = 11.sp)
+        else ButtonsEditor(buttons, channels, roles) { buttons = it; message = "" }
+    }
+    if (!editMode) {
+        CheckRow("Aktifkan voting ✅ ❌", voting) { voting = it }
+        CheckRow("Buat thread di bawah pesan", useThread) { useThread = it }
+        if (useThread) OutlinedTextField(threadName, { threadName = it.take(100); message = "" },
+            label = { Text("Judul thread") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    }
+
     Text("Preview", fontWeight = FontWeight.Bold)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(PAGE_CARD, RoundedCornerShape(8.dp))) {
         if (useEmbed) Box(Modifier.width(4.dp).fillMaxHeight().background(if (validColor) hexColor(color) else PAGE_MUTED))
@@ -538,7 +664,17 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
             if (!hasText && !hasImage) Text("Isi pesan atau tambahkan gambar.", color = PAGE_MUTED, fontSize = 11.sp)
         }
     }
-    Button(enabled = !busy && (editMode || channelName != null) && validColor && fits && (hasText || hasImage) && !(useEmbed && hasIcon && footer.isBlank()),
+    if (useEmbed) buttons.chunked(5).forEach { row ->
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            row.forEach { button ->
+                val hex = if (button.action == "link") "#4E5058" else BUTTON_STYLES.firstOrNull { it.first == button.style }?.second ?: "#5865F2"
+                Text(button.label.ifBlank { "Tombol" }, color = Color.White, fontSize = 12.sp,
+                    modifier = Modifier.background(hexColor(hex), RoundedCornerShape(6.dp)).padding(horizontal = 13.dp, vertical = 8.dp))
+            }
+        }
+    }
+    if (!extrasComplete) Text("Lengkapi isi tombol dan judul thread.", color = PAGE_MUTED, fontSize = 11.sp)
+    Button(enabled = !busy && (editMode || channelName != null) && validColor && fits && (hasText || hasImage) && !(useEmbed && hasIcon && footer.isBlank()) && extrasComplete,
         onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
         Text(if (busy) "Memproses..." else if (editMode) "Simpan Perubahan" else "Kirim")
     }
@@ -561,11 +697,15 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
                             .put("embed", useEmbed).put("overlay_text", overlay).put("footer_icon", icon)
                             .put("keep_footer_icon", keepIcon && icon.isBlank())
                         if (editMode) body.put("message_link", loadedLink).put("keep_image", keepImage && media.isBlank())
+                        if (useEmbed && !(editMode && buttonsLocked))
+                            body.put("buttons", org.json.JSONArray(buttons.map { it.toJson() }))
+                        if (!editMode) body.put("voting", voting).put("thread_name", if (useThread) threadName else "")
                         val id = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", "POST", body, token).getInt("id")
                         val result = waitJob(id).getString("result")
                         title = ""; description = ""; footer = ""; media = ""; overlay = ""
                         keepImage = false; oldImage = null
                         icon = ""; keepIcon = false; oldIcon = null
+                        buttons = emptyList(); buttonsLocked = false; voting = false; useThread = false; threadName = ""
                         if (editMode) { link = ""; loadedLink = "" }
                         notice = result
                     } catch (e: CancellationException) {
