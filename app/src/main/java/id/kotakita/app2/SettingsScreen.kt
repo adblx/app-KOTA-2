@@ -340,6 +340,7 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
     var oldImage by remember { mutableStateOf<ByteArray?>(null) }
     var keepImage by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") } // notif sukses, hilang setelah 3 detik
+    var message by remember { mutableStateOf("") }
     var icon by remember { mutableStateOf("") } // ikon footer baru
     var oldIcon by remember { mutableStateOf<ByteArray?>(null) }
     var keepIcon by remember { mutableStateOf(false) }
@@ -355,7 +356,6 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
                 .onFailure { message = it.message ?: "File tidak dapat dibaca." }
         }
     }
-    var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val channelName = channels.firstOrNull { it.first == channelId }?.second
