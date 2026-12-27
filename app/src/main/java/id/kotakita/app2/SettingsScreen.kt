@@ -9,6 +9,7 @@ import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +85,21 @@ private fun MediaPreview(bytes: ByteArray) {
     )
 }
 
+/** Membaca gambar/GIF pilihan pengguna sebagai Base64. */
+private suspend fun readMedia(context: android.content.Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    context.contentResolver.openInputStream(uri)!!.use { input ->
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(65536)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+            require(output.size() <= MAX_MEDIA) { "Ukuran gambar/GIF maksimal 4 MB." }
+        }
+        Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
+}
+
 @Composable
 private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onSaved: () -> Unit) {
     val context = LocalContext.current
@@ -105,20 +121,7 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)!!.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(65536)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            require(output.size() <= MAX_MEDIA) { "Ukuran gambar/GIF maksimal 4 MB." }
-                        }
-                        Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-                    }
-                }
+            runCatching { readMedia(context, uri)
             }.onSuccess { newMedia = it; message = "Belum disimpan." }
                 .onFailure { message = it.message ?: "File tidak dapat dibaca." }
         }
@@ -268,6 +271,126 @@ private fun RoleBatchForm(baseUrl: String, token: String, feature: JSONObject) {
     )
 }
 
+private val EMBED_COLORS = listOf("#5865F2", "#57F287", "#FEE75C", "#ED4245", "#EB459E", "#FFFFFF")
+
+/** Menyusun pesan embed lalu meminta Pak Camat mengirimnya ke channel pilihan. */
+@Composable
+private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var channels by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var channelId by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var footer by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf(EMBED_COLORS.first()) }
+    var media by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    val channelName = channels.firstOrNull { it.first == channelId }?.second
+    val validColor = Regex("#[0-9a-fA-F]{6}").matches(color)
+    val bytes = remember(media) { if (media.isBlank()) null else Base64.decode(media, Base64.DEFAULT) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { readMedia(context, uri) }
+                .onSuccess { media = it; message = "" }
+                .onFailure { message = it.message ?: "File tidak dapat dibaca." }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            try {
+                val info = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", token = token)
+                val list = info.getJSONArray("channels")
+                channels = (0 until list.length()).map {
+                    val item = list.getJSONObject(it)
+                    val category = item.getString("category")
+                    item.getString("id") to "#" + item.getString("name") + if (category.isBlank()) "" else " • $category"
+                }
+                val jobs = info.getJSONArray("jobs")
+                history = (0 until jobs.length()).joinToString("\n\n") {
+                    val job = jobs.getJSONObject(it)
+                    formatServerTimestamp(job.getString("created_at")) + " • " + job.getString("status") + "\n" + job.getString("result")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                history = e.message ?: "Data tidak dapat dimuat."
+            }
+            delay(5000)
+        }
+    }
+
+    Text(feature.getString("hint"), color = PAGE_MUTED, fontSize = 11.sp)
+    Picker("Channel tujuan", channelName ?: "Pilih channel", channels) { channelId = it; message = "" }
+    if (channels.isEmpty()) Text("Daftar channel muncul setelah Pak Camat online (sekitar 1 menit).", color = PAGE_MUTED, fontSize = 11.sp)
+    OutlinedTextField(title, { title = it.take(256); message = "" }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(description, { description = it.take(4000); message = "" }, label = { Text("Isi pesan") },
+        modifier = Modifier.fillMaxWidth(), minLines = 5)
+    OutlinedTextField(footer, { footer = it.take(200); message = "" }, label = { Text("Footer (opsional)") }, modifier = Modifier.fillMaxWidth())
+    Text("Warna garis", color = PAGE_MUTED, fontSize = 11.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        EMBED_COLORS.forEach { hex ->
+            Box(Modifier.size(34.dp).background(hexColor(hex), RoundedCornerShape(17.dp)).clickable { color = hex },
+                contentAlignment = Alignment.Center) {
+                if (color.equals(hex, ignoreCase = true)) Icon(Icons.Default.Check, "Dipilih", tint = PAGE_BG)
+            }
+        }
+    }
+    OutlinedTextField(color, { color = it.take(7); message = "" }, label = { Text("Kode warna (#RRGGBB)") },
+        modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !validColor)
+    OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (media.isBlank()) "Tambah Gambar/GIF" else "Ganti Gambar/GIF")
+    }
+    if (media.isNotBlank()) TextButton(onClick = { media = "" }) { Text("Hapus gambar") }
+
+    Text("Preview", fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(PAGE_CARD, RoundedCornerShape(8.dp))) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(if (validColor) hexColor(color) else PAGE_MUTED))
+        Column(Modifier.weight(1f).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (title.isNotBlank()) Text(title, fontWeight = FontWeight.Bold)
+            if (description.isNotBlank()) Text(description, fontSize = 13.sp)
+            bytes?.let { MediaPreview(it) }
+            if (footer.isNotBlank()) Text(footer, color = PAGE_MUTED, fontSize = 11.sp)
+            if (title.isBlank() && description.isBlank()) Text("Isi judul atau pesan.", color = PAGE_MUTED, fontSize = 11.sp)
+        }
+    }
+    Button(enabled = !busy && channelName != null && validColor && (title.isNotBlank() || description.isNotBlank()),
+        onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (busy) "Mengirim..." else "Kirim")
+    }
+    if (message.isNotBlank()) Text(message, color = PAGE_MUTED, fontSize = 12.sp)
+    if (history.isNotBlank()) Text(history, color = PAGE_MUTED, fontSize = 11.sp)
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Kirim pesan?") },
+        text = { Text("Pesan akan dikirim ke ${channelName.orEmpty()}.") },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                scope.launch {
+                    busy = true
+                    try {
+                        val body = JSONObject().put("channel_id", channelId).put("title", title)
+                            .put("description", description).put("footer", footer).put("color", color).put("media", media)
+                        ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", "POST", body, token)
+                        title = ""; description = ""; footer = ""; media = ""
+                        message = "Dikirim ke Pak Camat."
+                    } catch (e: Exception) {
+                        message = e.message ?: "Gagal mengirim."
+                    } finally { busy = false }
+                }
+            }) { Text("Kirim") }
+        }
+    )
+}
+
+private fun hexColor(hex: String) = Color(android.graphics.Color.parseColor(hex))
+
 @Composable
 fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -309,6 +432,7 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->
                     key(featureId) {
                         if (feature.optString("kind") == "role_batch") RoleBatchForm(baseUrl, token, feature)
+                        else if (feature.optString("kind") == "embed_send") EmbedForm(baseUrl, token, feature)
                         else FeatureForm(baseUrl, token, feature) { scope.launch { loadFeatures() } }
                     }
                 }
