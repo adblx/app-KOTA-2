@@ -315,9 +315,9 @@ private fun HelpItem(title: String, explanation: String, example: String) {
 
 private val EMBED_COLORS = listOf("#5865F2", "#57F287", "#FEE75C", "#ED4245", "#EB459E", "#FFFFFF")
 
-/** Menyusun pesan embed lalu meminta Pak Camat mengirimnya ke channel pilihan. */
+/** Menyusun pesan lalu meminta Pak Camat mengirimnya, atau mengedit pesan lewat link. */
 @Composable
-private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
+private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editMode: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var channels by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
@@ -331,14 +331,23 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
     var overlay by remember { mutableStateOf("") }
     var rendered by remember { mutableStateOf<ByteArray?>(null) }
     var renderStatus by remember { mutableStateOf("") }
-    var history by remember { mutableStateOf("") }
+    var link by remember { mutableStateOf("") }
+    var loadedLink by remember { mutableStateOf("") } // link pesan yang isinya sedang diedit
+    var oldImage by remember { mutableStateOf<ByteArray?>(null) }
+    var keepImage by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") } // notif sukses, hilang setelah 3 detik
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val channelName = channels.firstOrNull { it.first == channelId }?.second
     val validColor = Regex("#[0-9a-fA-F]{6}").matches(color)
     val plainBytes = remember(media) { if (media.isBlank()) null else Base64.decode(media, Base64.DEFAULT) }
-    val bytes = if (overlay.isBlank()) plainBytes else rendered
+    val bytes = when {
+        media.isBlank() -> if (keepImage) oldImage else null
+        overlay.isBlank() -> plainBytes
+        else -> rendered
+    }
+    val hasImage = media.isNotBlank() || keepImage
     val hasText = if (useEmbed) title.isNotBlank() || description.isNotBlank() else description.isNotBlank()
     val fits = useEmbed || description.length <= 2000
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -349,27 +358,67 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
         }
     }
 
-    LaunchedEffect(Unit) {
+    if (!editMode) LaunchedEffect(Unit) {
         while (true) {
             try {
-                val info = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", token = token)
-                val list = info.getJSONArray("channels")
+                val list = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", token = token).getJSONArray("channels")
                 channels = (0 until list.length()).map {
                     val item = list.getJSONObject(it)
                     val category = item.getString("category")
                     item.getString("id") to "#" + item.getString("name") + if (category.isBlank()) "" else " • $category"
                 }
-                val jobs = info.getJSONArray("jobs")
-                history = (0 until jobs.length()).joinToString("\n\n") {
-                    val job = jobs.getJSONObject(it)
-                    formatServerTimestamp(job.getString("created_at")) + " • " + job.getString("status") + "\n" + job.getString("result")
-                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                history = e.message ?: "Data tidak dapat dimuat."
+                message = e.message ?: "Daftar channel tidak dapat dimuat."
             }
             delay(5000)
+        }
+    }
+    LaunchedEffect(notice) {
+        if (notice.isNotBlank()) {
+            delay(3000)
+            notice = ""
+        }
+    }
+
+    /** Menunggu Pak Camat selesai; melempar galat bila gagal. */
+    suspend fun waitJob(id: Int): JSONObject {
+        repeat(40) {
+            delay(1500)
+            val job = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed/jobs/$id", token = token)
+            when (job.getString("status")) {
+                "SELESAI" -> return job
+                "GAGAL", "BATAL" -> throw IllegalStateException(job.getString("result"))
+            }
+        }
+        throw IllegalStateException("Pak Camat belum merespons. Cek halaman Notifikasi nanti.")
+    }
+
+    fun loadMessage() {
+        scope.launch {
+            busy = true
+            loadedLink = ""; message = "Memuat pesan..."
+            try {
+                val target = link.trim()
+                val id = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed/load", "POST",
+                    JSONObject().put("message_link", target), token).getInt("id")
+                val job = waitJob(id)
+                val data = job.getJSONObject("message")
+                useEmbed = data.getBoolean("embed")
+                title = data.getString("title")
+                description = data.getString("description")
+                footer = data.getString("footer")
+                color = data.getString("color")
+                keepImage = data.getBoolean("has_image")
+                oldImage = job.optString("image").takeIf { it.isNotBlank() }?.let { Base64.decode(it, Base64.DEFAULT) }
+                media = ""; overlay = ""
+                loadedLink = target; message = ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = e.message ?: "Pesan tidak dapat dimuat."
+            } finally { busy = false }
         }
     }
 
@@ -393,8 +442,22 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
     }
 
     Text(feature.getString("hint"), color = PAGE_MUTED, fontSize = 11.sp)
-    Picker("Channel tujuan", channelName ?: "Pilih channel", channels) { channelId = it; message = "" }
-    if (channels.isEmpty()) Text("Daftar channel muncul setelah Pak Camat online (sekitar 1 menit).", color = PAGE_MUTED, fontSize = 11.sp)
+    if (editMode) {
+        OutlinedTextField(link, { link = it.trim(); loadedLink = ""; message = "" }, label = { Text("Link pesan") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Text("Di Discord, tekan lama pesannya lalu pilih Salin Tautan Pesan.", color = PAGE_MUTED, fontSize = 11.sp)
+        Button(enabled = !busy && link.isNotBlank(), onClick = { loadMessage() }, modifier = Modifier.fillMaxWidth()) {
+            Text("Muat Pesan")
+        }
+        if (loadedLink.isBlank()) {
+            if (message.isNotBlank()) Text(message, color = PAGE_MUTED, fontSize = 12.sp)
+            if (notice.isNotBlank()) Notice(notice)
+            return
+        }
+    } else {
+        Picker("Channel tujuan", channelName ?: "Pilih channel", channels) { channelId = it; message = "" }
+        if (channels.isEmpty()) Text("Daftar channel muncul setelah Pak Camat online (sekitar 1 menit).", color = PAGE_MUTED, fontSize = 11.sp)
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         listOf(true to "Embed", false to "Pesan biasa").forEach { (value, label) ->
             Row(Modifier.clickable { useEmbed = value; message = "" }.padding(end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -423,10 +486,10 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
             modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !validColor)
     }
     OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (media.isBlank()) "Tambah Gambar/GIF" else "Ganti Gambar/GIF")
+        Text(if (hasImage) "Ganti Gambar/GIF" else "Tambah Gambar/GIF")
     }
+    if (hasImage) TextButton(onClick = { media = ""; overlay = ""; keepImage = false }) { Text("Hapus gambar") }
     if (media.isNotBlank()) {
-        TextButton(onClick = { media = ""; overlay = "" }) { Text("Hapus gambar") }
         OutlinedTextField(overlay, { overlay = it.take(80); message = "" }, label = { Text("Tulisan neon di tengah gambar (opsional)") },
             modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
     }
@@ -440,39 +503,56 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
             bytes?.let { MediaPreview(it) }
             if (renderStatus.isNotBlank()) Text(renderStatus, color = PAGE_MUTED, fontSize = 11.sp)
             if (useEmbed && footer.isNotBlank()) Text(footer, color = PAGE_MUTED, fontSize = 11.sp)
-            if (!hasText && media.isBlank()) Text("Isi pesan atau tambahkan gambar.", color = PAGE_MUTED, fontSize = 11.sp)
+            if (!hasText && !hasImage) Text("Isi pesan atau tambahkan gambar.", color = PAGE_MUTED, fontSize = 11.sp)
         }
     }
-    Button(enabled = !busy && channelName != null && validColor && fits && (hasText || media.isNotBlank()),
+    Button(enabled = !busy && (editMode || channelName != null) && validColor && fits && (hasText || hasImage),
         onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (busy) "Mengirim..." else "Kirim")
+        Text(if (busy) "Memproses..." else if (editMode) "Simpan Perubahan" else "Kirim")
     }
     if (message.isNotBlank()) Text(message, color = PAGE_MUTED, fontSize = 12.sp)
-    if (history.isNotBlank()) Text(history, color = PAGE_MUTED, fontSize = 11.sp)
+    if (notice.isNotBlank()) Notice(notice)
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Kirim pesan?") },
-        text = { Text("Pesan akan dikirim ke ${channelName.orEmpty()}.") },
+        title = { Text(if (editMode) "Simpan perubahan?" else "Kirim pesan?") },
+        text = { Text(if (editMode) "Pesan di Discord akan diubah." else "Pesan akan dikirim ke ${channelName.orEmpty()}.") },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } },
         confirmButton = {
             TextButton(onClick = {
                 confirm = false
                 scope.launch {
                     busy = true
+                    message = ""
                     try {
                         val body = JSONObject().put("channel_id", channelId).put("title", title)
                             .put("description", description).put("footer", footer).put("color", color).put("media", media)
                             .put("embed", useEmbed).put("overlay_text", overlay)
-                        ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", "POST", body, token)
+                        if (editMode) body.put("message_link", loadedLink).put("keep_image", keepImage && media.isBlank())
+                        val id = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", "POST", body, token).getInt("id")
+                        val result = waitJob(id).getString("result")
                         title = ""; description = ""; footer = ""; media = ""; overlay = ""
-                        message = "Dikirim ke Pak Camat."
+                        keepImage = false; oldImage = null
+                        if (editMode) { link = ""; loadedLink = "" }
+                        notice = result
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         message = e.message ?: "Gagal mengirim."
                     } finally { busy = false }
                 }
-            }) { Text("Kirim") }
+            }) { Text(if (editMode) "Simpan" else "Kirim") }
         }
     )
+}
+
+@Composable
+private fun Notice(text: String) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF12302F), RoundedCornerShape(12.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF2FF0C0))
+        Spacer(Modifier.width(9.dp))
+        Text(text, fontSize = 12.sp)
+    }
 }
 
 private fun hexColor(hex: String) = Color(android.graphics.Color.parseColor(hex))
@@ -518,7 +598,8 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->
                     key(featureId) {
                         if (feature.optString("kind") == "role_batch") RoleBatchForm(baseUrl, token, feature)
-                        else if (feature.optString("kind") == "embed_send") EmbedForm(baseUrl, token, feature)
+                        else if (feature.optString("kind") == "embed_send") EmbedForm(baseUrl, token, feature, editMode = false)
+                        else if (feature.optString("kind") == "embed_edit") EmbedForm(baseUrl, token, feature, editMode = true)
                         else FeatureForm(baseUrl, token, feature) { scope.launch { loadFeatures() } }
                     }
                 }
