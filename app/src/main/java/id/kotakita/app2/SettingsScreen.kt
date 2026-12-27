@@ -8,11 +8,17 @@ import android.util.Base64
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -271,6 +277,42 @@ private fun RoleBatchForm(baseUrl: String, token: String, feature: JSONObject) {
     )
 }
 
+/** Bantuan tag yang bisa dibuka dan ditutup di bawah isi pesan. */
+@Composable
+private fun MessageHelp() {
+    var open by remember { mutableStateOf(false) }
+    Column {
+        Row(Modifier.clickable { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Butuh bantuan tulis pesan?", color = Color(0xFFC993BE), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Tutup" else "Buka",
+                tint = Color(0xFFC993BE))
+        }
+        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(Modifier.fillMaxWidth().background(PAGE_CARD, RoundedCornerShape(12.dp)).padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HelpItem("Tag role", "Nama harus sama persis dengan nama role di Discord, termasuk emojinya.",
+                    "@👮🏻‍♂️ Satpol")
+                HelpItem("Link channel", "Pakai ID channel, bukan namanya. Di Discord tampil sebagai nama channel yang bisa diklik.",
+                    "<#123456789012345678>")
+                HelpItem("Tag member", "Pakai ID member, bukan namanya.", "<@123456789012345678>")
+                Text("Cara ambil ID: di Discord aktifkan Pengaturan → Lanjutan → Mode Pengembang. " +
+                    "Lalu tekan lama nama channel atau member, pilih Salin ID.", color = PAGE_MUTED, fontSize = 11.sp)
+                Text("Hanya berlaku di isi pesan. Preview menampilkan teks asli, dan tag tidak membunyikan notifikasi.",
+                    color = PAGE_MUTED, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpItem(title: String, explanation: String, example: String) {
+    Column {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(explanation, color = PAGE_MUTED, fontSize = 11.sp)
+        SelectionContainer { Text("Contoh: $example", fontSize = 12.sp) }
+    }
+}
+
 private val EMBED_COLORS = listOf("#5865F2", "#57F287", "#FEE75C", "#ED4245", "#EB459E", "#FFFFFF")
 
 /** Menyusun pesan embed lalu meminta Pak Camat mengirimnya ke channel pilihan. */
@@ -364,6 +406,7 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
     if (useEmbed) OutlinedTextField(title, { title = it.take(256); message = "" }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(description, { description = it.take(4000); message = "" }, label = { Text("Isi pesan") },
         modifier = Modifier.fillMaxWidth(), minLines = 5)
+    MessageHelp()
     if (!fits) Text("Pesan biasa maksimal 2.000 karakter.", color = Color(0xFFFFA0A0), fontSize = 11.sp)
     if (useEmbed) {
         OutlinedTextField(footer, { footer = it.take(200); message = "" }, label = { Text("Footer (opsional)") }, modifier = Modifier.fillMaxWidth())
