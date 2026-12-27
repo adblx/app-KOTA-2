@@ -13,6 +13,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,6 +27,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -336,6 +340,21 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
     var oldImage by remember { mutableStateOf<ByteArray?>(null) }
     var keepImage by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") } // notif sukses, hilang setelah 3 detik
+    var icon by remember { mutableStateOf("") } // ikon footer baru
+    var oldIcon by remember { mutableStateOf<ByteArray?>(null) }
+    var keepIcon by remember { mutableStateOf(false) }
+    val hasIcon = icon.isNotBlank() || keepIcon
+    val iconBitmap = remember(icon, oldIcon, keepIcon) {
+        val data = if (icon.isNotBlank()) Base64.decode(icon, Base64.DEFAULT) else if (keepIcon) oldIcon else null
+        data?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
+    val iconPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { readMedia(context, uri) }
+                .onSuccess { icon = it; message = "" }
+                .onFailure { message = it.message ?: "File tidak dapat dibaca." }
+        }
+    }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
@@ -412,7 +431,9 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
                 color = data.getString("color")
                 keepImage = data.getBoolean("has_image")
                 oldImage = job.optString("image").takeIf { it.isNotBlank() }?.let { Base64.decode(it, Base64.DEFAULT) }
-                media = ""; overlay = ""
+                media = ""; overlay = ""; icon = ""
+                keepIcon = data.getBoolean("has_footer_icon")
+                oldIcon = data.optString("footer_icon").takeIf { it.isNotBlank() }?.let { Base64.decode(it, Base64.DEFAULT) }
                 loadedLink = target; message = ""
             } catch (e: CancellationException) {
                 throw e
@@ -473,6 +494,11 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
     if (!fits) Text("Pesan biasa maksimal 2.000 karakter.", color = Color(0xFFFFA0A0), fontSize = 11.sp)
     if (useEmbed) {
         OutlinedTextField(footer, { footer = it.take(200); message = "" }, label = { Text("Footer (opsional)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { iconPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (hasIcon) "Ganti Ikon Footer" else "Tambah Ikon Footer")
+        }
+        if (hasIcon) TextButton(onClick = { icon = ""; keepIcon = false }) { Text("Hapus ikon footer") }
+        Text("Gambar persegi, disarankan 128×128 px. Ikon hanya tampil kalau teks footer diisi.", color = PAGE_MUTED, fontSize = 11.sp)
         Text("Warna garis", color = PAGE_MUTED, fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             EMBED_COLORS.forEach { hex ->
@@ -502,11 +528,17 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
             if (description.isNotBlank()) Text(description, fontSize = 13.sp)
             bytes?.let { MediaPreview(it) }
             if (renderStatus.isNotBlank()) Text(renderStatus, color = PAGE_MUTED, fontSize = 11.sp)
-            if (useEmbed && footer.isNotBlank()) Text(footer, color = PAGE_MUTED, fontSize = 11.sp)
+            if (useEmbed && footer.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                iconBitmap?.let {
+                    Image(it, "Ikon footer", Modifier.size(20.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(footer, color = PAGE_MUTED, fontSize = 11.sp)
+            }
             if (!hasText && !hasImage) Text("Isi pesan atau tambahkan gambar.", color = PAGE_MUTED, fontSize = 11.sp)
         }
     }
-    Button(enabled = !busy && (editMode || channelName != null) && validColor && fits && (hasText || hasImage),
+    Button(enabled = !busy && (editMode || channelName != null) && validColor && fits && (hasText || hasImage) && !(useEmbed && hasIcon && footer.isBlank()),
         onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
         Text(if (busy) "Memproses..." else if (editMode) "Simpan Perubahan" else "Kirim")
     }
@@ -526,12 +558,14 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject, editM
                     try {
                         val body = JSONObject().put("channel_id", channelId).put("title", title)
                             .put("description", description).put("footer", footer).put("color", color).put("media", media)
-                            .put("embed", useEmbed).put("overlay_text", overlay)
+                            .put("embed", useEmbed).put("overlay_text", overlay).put("footer_icon", icon)
+                            .put("keep_footer_icon", keepIcon && icon.isBlank())
                         if (editMode) body.put("message_link", loadedLink).put("keep_image", keepImage && media.isBlank())
                         val id = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", "POST", body, token).getInt("id")
                         val result = waitJob(id).getString("result")
                         title = ""; description = ""; footer = ""; media = ""; overlay = ""
                         keepImage = false; oldImage = null
+                        icon = ""; keepIcon = false; oldIcon = null
                         if (editMode) { link = ""; loadedLink = "" }
                         notice = result
                     } catch (e: CancellationException) {
