@@ -285,13 +285,20 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
     var footer by remember { mutableStateOf("") }
     var color by remember { mutableStateOf(EMBED_COLORS.first()) }
     var media by remember { mutableStateOf("") }
+    var useEmbed by remember { mutableStateOf(true) }
+    var overlay by remember { mutableStateOf("") }
+    var rendered by remember { mutableStateOf<ByteArray?>(null) }
+    var renderStatus by remember { mutableStateOf("") }
     var history by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val channelName = channels.firstOrNull { it.first == channelId }?.second
     val validColor = Regex("#[0-9a-fA-F]{6}").matches(color)
-    val bytes = remember(media) { if (media.isBlank()) null else Base64.decode(media, Base64.DEFAULT) }
+    val plainBytes = remember(media) { if (media.isBlank()) null else Base64.decode(media, Base64.DEFAULT) }
+    val bytes = if (overlay.isBlank()) plainBytes else rendered
+    val hasText = if (useEmbed) title.isNotBlank() || description.isNotBlank() else description.isNotBlank()
+    val fits = useEmbed || description.length <= 2000
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching { readMedia(context, uri) }
@@ -324,41 +331,76 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
         }
     }
 
+    // Tulisan neon digambar server, sama persis dengan yang akan dikirim.
+    LaunchedEffect(media, overlay) {
+        rendered = null
+        renderStatus = ""
+        if (media.isBlank() || overlay.isBlank()) return@LaunchedEffect
+        delay(700)
+        renderStatus = "Memuat preview..."
+        try {
+            val body = JSONObject().put("media", media).put("overlay_text", overlay)
+            val image = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed/preview", "POST", body, token).getString("image")
+            rendered = Base64.decode(image, Base64.DEFAULT)
+            renderStatus = ""
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            renderStatus = e.message ?: "Preview gagal dibuat."
+        }
+    }
+
     Text(feature.getString("hint"), color = PAGE_MUTED, fontSize = 11.sp)
     Picker("Channel tujuan", channelName ?: "Pilih channel", channels) { channelId = it; message = "" }
     if (channels.isEmpty()) Text("Daftar channel muncul setelah Pak Camat online (sekitar 1 menit).", color = PAGE_MUTED, fontSize = 11.sp)
-    OutlinedTextField(title, { title = it.take(256); message = "" }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(description, { description = it.take(4000); message = "" }, label = { Text("Isi pesan") },
-        modifier = Modifier.fillMaxWidth(), minLines = 5)
-    OutlinedTextField(footer, { footer = it.take(200); message = "" }, label = { Text("Footer (opsional)") }, modifier = Modifier.fillMaxWidth())
-    Text("Warna garis", color = PAGE_MUTED, fontSize = 11.sp)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        EMBED_COLORS.forEach { hex ->
-            Box(Modifier.size(34.dp).background(hexColor(hex), RoundedCornerShape(17.dp)).clickable { color = hex },
-                contentAlignment = Alignment.Center) {
-                if (color.equals(hex, ignoreCase = true)) Icon(Icons.Default.Check, "Dipilih", tint = PAGE_BG)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        listOf(true to "Embed", false to "Pesan biasa").forEach { (value, label) ->
+            Row(Modifier.clickable { useEmbed = value; message = "" }.padding(end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = useEmbed == value, onClick = { useEmbed = value; message = "" })
+                Text(label, fontSize = 13.sp)
             }
         }
     }
-    OutlinedTextField(color, { color = it.take(7); message = "" }, label = { Text("Kode warna (#RRGGBB)") },
-        modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !validColor)
+    if (useEmbed) OutlinedTextField(title, { title = it.take(256); message = "" }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(description, { description = it.take(4000); message = "" }, label = { Text("Isi pesan") },
+        modifier = Modifier.fillMaxWidth(), minLines = 5)
+    if (!fits) Text("Pesan biasa maksimal 2.000 karakter.", color = Color(0xFFFFA0A0), fontSize = 11.sp)
+    if (useEmbed) {
+        OutlinedTextField(footer, { footer = it.take(200); message = "" }, label = { Text("Footer (opsional)") }, modifier = Modifier.fillMaxWidth())
+        Text("Warna garis", color = PAGE_MUTED, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            EMBED_COLORS.forEach { hex ->
+                Box(Modifier.size(34.dp).background(hexColor(hex), RoundedCornerShape(17.dp)).clickable { color = hex },
+                    contentAlignment = Alignment.Center) {
+                    if (color.equals(hex, ignoreCase = true)) Icon(Icons.Default.Check, "Dipilih", tint = PAGE_BG)
+                }
+            }
+        }
+        OutlinedTextField(color, { color = it.take(7); message = "" }, label = { Text("Kode warna (#RRGGBB)") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !validColor)
+    }
     OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
         Text(if (media.isBlank()) "Tambah Gambar/GIF" else "Ganti Gambar/GIF")
     }
-    if (media.isNotBlank()) TextButton(onClick = { media = "" }) { Text("Hapus gambar") }
+    if (media.isNotBlank()) {
+        TextButton(onClick = { media = ""; overlay = "" }) { Text("Hapus gambar") }
+        OutlinedTextField(overlay, { overlay = it.take(80); message = "" }, label = { Text("Tulisan neon di tengah gambar (opsional)") },
+            modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
+    }
 
     Text("Preview", fontWeight = FontWeight.Bold)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(PAGE_CARD, RoundedCornerShape(8.dp))) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(if (validColor) hexColor(color) else PAGE_MUTED))
+        if (useEmbed) Box(Modifier.width(4.dp).fillMaxHeight().background(if (validColor) hexColor(color) else PAGE_MUTED))
         Column(Modifier.weight(1f).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (title.isNotBlank()) Text(title, fontWeight = FontWeight.Bold)
+            if (useEmbed && title.isNotBlank()) Text(title, fontWeight = FontWeight.Bold)
             if (description.isNotBlank()) Text(description, fontSize = 13.sp)
             bytes?.let { MediaPreview(it) }
-            if (footer.isNotBlank()) Text(footer, color = PAGE_MUTED, fontSize = 11.sp)
-            if (title.isBlank() && description.isBlank()) Text("Isi judul atau pesan.", color = PAGE_MUTED, fontSize = 11.sp)
+            if (renderStatus.isNotBlank()) Text(renderStatus, color = PAGE_MUTED, fontSize = 11.sp)
+            if (useEmbed && footer.isNotBlank()) Text(footer, color = PAGE_MUTED, fontSize = 11.sp)
+            if (!hasText && media.isBlank()) Text("Isi pesan atau tambahkan gambar.", color = PAGE_MUTED, fontSize = 11.sp)
         }
     }
-    Button(enabled = !busy && channelName != null && validColor && (title.isNotBlank() || description.isNotBlank()),
+    Button(enabled = !busy && channelName != null && validColor && fits && (hasText || media.isNotBlank()),
         onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
         Text(if (busy) "Mengirim..." else "Kirim")
     }
@@ -377,8 +419,9 @@ private fun EmbedForm(baseUrl: String, token: String, feature: JSONObject) {
                     try {
                         val body = JSONObject().put("channel_id", channelId).put("title", title)
                             .put("description", description).put("footer", footer).put("color", color).put("media", media)
+                            .put("embed", useEmbed).put("overlay_text", overlay)
                         ControlCenterApi.request(baseUrl, "$CAMAT_PATH/embed", "POST", body, token)
-                        title = ""; description = ""; footer = ""; media = ""
+                        title = ""; description = ""; footer = ""; media = ""; overlay = ""
                         message = "Dikirim ke Pak Camat."
                     } catch (e: Exception) {
                         message = e.message ?: "Gagal mengirim."
