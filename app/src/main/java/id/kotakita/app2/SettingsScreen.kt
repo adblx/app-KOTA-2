@@ -329,9 +329,10 @@ private data class ButtonDraft(
     val url: String = "",
     val roles: List<String> = emptyList(),
     val channelId: String = "",
+    val children: List<ButtonDraft> = emptyList(), // tombol lanjutan di bawah balasan
 ) {
     val complete get() = label.isNotBlank() && when (action) {
-        "reply" -> text.isNotBlank()
+        "reply" -> text.isNotBlank() && children.all { it.complete }
         "link" -> url.startsWith("https://") || url.startsWith("http://")
         "role_add" -> roles.isNotEmpty() && channelId.isNotBlank()
         else -> true
@@ -339,6 +340,7 @@ private data class ButtonDraft(
 
     fun toJson(): JSONObject = JSONObject().put("label", label).put("style", style).put("action", action)
         .put("text", text).put("url", url).put("roles", org.json.JSONArray(roles)).put("channel_id", channelId)
+        .put("buttons", org.json.JSONArray(if (action == "reply") children.map { it.toJson() } else emptyList<JSONObject>()))
 
     companion object {
         fun from(item: JSONObject): ButtonDraft {
@@ -346,7 +348,9 @@ private data class ButtonDraft(
             return ButtonDraft(item.optString("label"), item.optString("style", "blue"), item.optString("action"),
                 item.optString("text"), item.optString("url"),
                 if (roles == null) emptyList() else (0 until roles.length()).map { roles.getString(it) },
-                item.optString("channel_id"))
+                item.optString("channel_id"),
+                item.optJSONArray("buttons")?.let { list -> (0 until list.length()).map { from(list.getJSONObject(it)) } }
+                    ?: emptyList())
         }
     }
 }
@@ -358,15 +362,17 @@ private val BUTTON_STYLES = listOf("blue" to "#5865F2", "grey" to "#4E5058", "gr
 @Composable
 private fun ButtonsEditor(
     buttons: List<ButtonDraft>, channels: List<Pair<String, String>>, roles: List<Pair<String, String>>,
+    nested: Boolean = false,
     onChange: (List<ButtonDraft>) -> Unit,
 ) {
-    Text("Tombol", fontWeight = FontWeight.Bold)
+    Text(if (nested) "Tombol lanjutan (muncul setelah balasan)" else "Tombol", fontWeight = FontWeight.Bold,
+        fontSize = if (nested) 12.sp else 16.sp)
     buttons.forEachIndexed { index, button ->
         fun update(value: ButtonDraft) = onChange(buttons.mapIndexed { i, old -> if (i == index) value else old })
-        Column(Modifier.fillMaxWidth().background(PAGE_CARD, RoundedCornerShape(12.dp)).padding(13.dp),
+        Column(Modifier.fillMaxWidth().background(if (nested) PAGE_BG else PAGE_CARD, RoundedCornerShape(12.dp)).padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Tombol ${index + 1}", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("${if (nested) "Pilihan" else "Tombol"} ${index + 1}", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { onChange(buttons.filterIndexed { i, _ -> i != index }) }) { Text("Hapus") }
             }
             OutlinedTextField(button.label, { update(button.copy(label = it.take(80))) }, label = { Text("Teks tombol") },
@@ -382,8 +388,13 @@ private fun ButtonsEditor(
                 }
             }
             when (button.action) {
-                "reply" -> OutlinedTextField(button.text, { update(button.copy(text = it.take(1800))) },
-                    label = { Text("Isi balasan") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                "reply" -> {
+                    OutlinedTextField(button.text, { update(button.copy(text = it.take(1800))) },
+                        label = { Text("Isi balasan") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    if (!nested) ButtonsEditor(button.children, channels, roles, nested = true) {
+                        update(button.copy(children = it))
+                    }
+                }
                 "link" -> OutlinedTextField(button.url, { update(button.copy(url = it.trim())) },
                     label = { Text("Alamat link (https://...)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 "role_add" -> {
@@ -405,7 +416,7 @@ private fun ButtonsEditor(
         }
     }
     OutlinedButton(enabled = buttons.size < 25, onClick = { onChange(buttons + ButtonDraft()) },
-        modifier = Modifier.fillMaxWidth()) { Text("Tambah Tombol") }
+        modifier = Modifier.fillMaxWidth()) { Text(if (nested) "Tambah Pilihan" else "Tambah Tombol") }
 }
 
 @Composable
