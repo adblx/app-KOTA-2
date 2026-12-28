@@ -331,7 +331,7 @@ private data class ButtonDraft(
     val channelId: String = "",
     val children: List<ButtonDraft> = emptyList(), // tombol lanjutan di bawah balasan
 ) {
-    val complete get() = label.isNotBlank() && when (action) {
+    val complete: Boolean get() = label.isNotBlank() && when (action) {
         "reply" -> text.isNotBlank() && children.all { it.complete }
         "link" -> url.startsWith("https://") || url.startsWith("http://")
         "role_add" -> roles.isNotEmpty() && channelId.isNotBlank()
