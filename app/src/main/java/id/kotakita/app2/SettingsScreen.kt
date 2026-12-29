@@ -51,6 +51,8 @@ private val PAGE_CARD = Color(0xFF191C3D)
 private val PAGE_MUTED = Color(0xFFA4A8DA)
 private const val MAX_MEDIA = 4 * 1024 * 1024
 private const val CAMAT_PATH = "/api/v1/settings/bots/pak_camat"
+private const val CUPID_PATH = "/api/v1/settings/bots/pak_cupid"
+private val SETTING_PATHS = mapOf("pak_camat" to CAMAT_PATH, "pak_cupid" to CUPID_PATH)
 
 @Composable
 private fun Picker(label: String, value: String, options: List<Pair<String, String>>, onPick: (String) -> Unit) {
@@ -112,7 +114,7 @@ private suspend fun readMedia(context: android.content.Context, uri: Uri): Strin
 }
 
 @Composable
-private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onSaved: () -> Unit) {
+private fun FeatureForm(baseUrl: String, token: String, path: String, feature: JSONObject, onSaved: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val id = feature.getString("id")
@@ -145,7 +147,7 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
         try {
             val body = JSONObject().put("values", JSONObject(values.toMap()))
             newMedia?.let { body.put("media", it) }
-            val result = ControlCenterApi.request(baseUrl, "$CAMAT_PATH/$id/preview", "POST", body, token)
+            val result = ControlCenterApi.request(baseUrl, "$path/$id/preview", "POST", body, token)
             previewText = result.optString("text").replace("**", "")
             val image = result.optString("image")
             preview = if (image.isBlank()) null else Base64.decode(image, Base64.DEFAULT)
@@ -166,6 +168,14 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
                 Text(field.getString("label"), Modifier.weight(1f))
                 Switch(checked = values[key] as Boolean, onCheckedChange = { values[key] = it })
             }
+        } else if (field.has("options")) {
+            val options = field.getJSONArray("options").let { array ->
+                (0 until array.length()).map { array.getJSONObject(it).let { item -> item.getString("id") to item.getString("name") } }
+            }
+            Picker(field.getString("label"), options.firstOrNull { it.first == values[key] }?.second ?: "Pilih channel", options) {
+                values[key] = it; message = ""
+            }
+            if (options.isEmpty()) Text("Daftar channel muncul setelah Pak Camat online.", color = PAGE_MUTED, fontSize = 11.sp)
         } else {
             val multiline = field.getString("type") == "multiline"
             OutlinedTextField(
@@ -197,7 +207,7 @@ private fun FeatureForm(baseUrl: String, token: String, feature: JSONObject, onS
             try {
                 val body = JSONObject().put("values", JSONObject(values.toMap()))
                 newMedia?.let { body.put("media", it) }
-                ControlCenterApi.request(baseUrl, "$CAMAT_PATH/$id", "PUT", body, token)
+                ControlCenterApi.request(baseUrl, "$path/$id", "PUT", body, token)
                 newMedia?.let { savedMedia = it.isNotBlank() }
                 newMedia = null
                 message = "Tersimpan di server."
@@ -752,8 +762,9 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
     var error by remember { mutableStateOf("") }
 
     suspend fun loadFeatures() {
+        val path = SETTING_PATHS[botId] ?: return
         try {
-            val array = ControlCenterApi.request(baseUrl, CAMAT_PATH, token = token).getJSONArray("features")
+            val array = ControlCenterApi.request(baseUrl, path, token = token).getJSONArray("features")
             features = (0 until array.length()).map { array.getJSONObject(it) }
             error = ""
         } catch (e: Exception) { error = e.message ?: "Pengaturan tidak dapat dimuat." }
@@ -765,7 +776,7 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
             bots = (0 until array.length()).map { array.getJSONObject(it).let { bot -> bot.getString("id") to bot.getString("name") } }
         } catch (e: Exception) { error = e.message ?: "Daftar bot tidak dapat dimuat." }
     }
-    LaunchedEffect(botId) { if (botId == "pak_camat") loadFeatures() }
+    LaunchedEffect(botId) { features = emptyList(); loadFeatures() }
 
     Column(Modifier.fillMaxSize().background(PAGE_BG)) {
         Header("Pengaturan", "Pengaturan setiap bot", showBrand = false, onBack = back)
@@ -777,15 +788,16 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
             Picker("Bot", bots.firstOrNull { it.first == botId }?.second ?: "Pilih bot", bots) {
                 botId = it; featureId = ""; error = ""
             }
-            if (botId == "pak_camat") {
+            val path = SETTING_PATHS[botId]
+            if (path != null) {
                 Picker("Fitur", features.firstOrNull { it.getString("id") == featureId }?.getString("name") ?: "Pilih fitur",
                     features.map { it.getString("id") to it.getString("name") }) { featureId = it }
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->
-                    key(featureId) {
+                    key(botId, featureId) {
                         if (feature.optString("kind") == "role_batch") RoleBatchForm(baseUrl, token, feature)
                         else if (feature.optString("kind") == "embed_send") EmbedForm(baseUrl, token, feature, editMode = false)
                         else if (feature.optString("kind") == "embed_edit") EmbedForm(baseUrl, token, feature, editMode = true)
-                        else FeatureForm(baseUrl, token, feature) { scope.launch { loadFeatures() } }
+                        else FeatureForm(baseUrl, token, path, feature) { scope.launch { loadFeatures() } }
                     }
                 }
             } else if (botId.isNotBlank()) {
