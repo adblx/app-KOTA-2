@@ -51,8 +51,7 @@ private val PAGE_CARD = Color(0xFF191C3D)
 private val PAGE_MUTED = Color(0xFFA4A8DA)
 private const val MAX_MEDIA = 4 * 1024 * 1024
 private const val CAMAT_PATH = "/api/v1/settings/bots/pak_camat"
-private const val CUPID_PATH = "/api/v1/settings/bots/pak_cupid"
-private val SETTING_PATHS = mapOf("pak_camat" to CAMAT_PATH, "pak_cupid" to CUPID_PATH)
+private const val SETTINGS_PATH = "/api/v1/settings/bots"
 
 @Composable
 private fun Picker(label: String, value: String, options: List<Pair<String, String>>, onPick: (String) -> Unit) {
@@ -760,14 +759,18 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
     var features by remember { mutableStateOf(emptyList<JSONObject>()) }
     var featureId by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
 
     suspend fun loadFeatures() {
-        val path = SETTING_PATHS[botId] ?: return
+        if (botId.isBlank()) return
+        val path = "$SETTINGS_PATH/$botId"
+        loading = true
         try {
             val array = ControlCenterApi.request(baseUrl, path, token = token).getJSONArray("features")
             features = (0 until array.length()).map { array.getJSONObject(it) }
             error = ""
         } catch (e: Exception) { error = e.message ?: "Pengaturan tidak dapat dimuat." }
+        finally { loading = false }
     }
     LaunchedEffect(baseUrl, token) {
         if (!allowed) return@LaunchedEffect
@@ -788,8 +791,8 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
             Picker("Bot", bots.firstOrNull { it.first == botId }?.second ?: "Pilih bot", bots) {
                 botId = it; featureId = ""; error = ""
             }
-            val path = SETTING_PATHS[botId]
-            if (path != null) {
+            val path = "$SETTINGS_PATH/$botId"
+            if (features.isNotEmpty()) {
                 Picker("Fitur", features.firstOrNull { it.getString("id") == featureId }?.getString("name") ?: "Pilih fitur",
                     features.map { it.getString("id") to it.getString("name") }) { featureId = it }
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->
@@ -800,8 +803,8 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
                         else FeatureForm(baseUrl, token, path, feature) { scope.launch { loadFeatures() } }
                     }
                 }
-            } else if (botId.isNotBlank()) {
-                Text("Pengaturan bot ini belum tersedia.", color = PAGE_MUTED)
+            } else if (botId.isNotBlank() && error.isBlank()) {
+                Text(if (loading) "Memuat pengaturan..." else "Pengaturan bot ini belum tersedia.", color = PAGE_MUTED)
             }
             if (error.isNotBlank()) Text(error, color = Color(0xFFFFA0A0), fontSize = 12.sp)
         }
