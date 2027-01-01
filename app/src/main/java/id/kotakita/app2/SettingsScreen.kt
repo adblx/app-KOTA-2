@@ -762,7 +762,7 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
     var loading by remember { mutableStateOf(false) }
 
     suspend fun loadFeatures() {
-        if (botId.isBlank()) return
+        if (botId.isBlank() || botId == "__ai") return
         val path = "$SETTINGS_PATH/$botId"
         loading = true
         try {
@@ -788,11 +788,14 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
                 Text("Pengaturan bot hanya untuk Owner dan Developer.", color = PAGE_MUTED)
                 return@Column
             }
-            Picker("Bot", bots.firstOrNull { it.first == botId }?.second ?: "Pilih bot", bots) {
+            val choices = bots + ("__ai" to "Pengaturan AI (semua bot)")
+            Picker("Bot", choices.firstOrNull { it.first == botId }?.second ?: "Pilih bot", choices) {
                 botId = it; featureId = ""; error = ""
             }
             val path = "$SETTINGS_PATH/$botId"
-            if (features.isNotEmpty()) {
+            if (botId == "__ai") {
+                AiSettings(baseUrl, token)
+            } else if (features.isNotEmpty()) {
                 Picker("Fitur", features.firstOrNull { it.getString("id") == featureId }?.getString("name") ?: "Pilih fitur",
                     features.map { it.getString("id") to it.getString("name") }) { featureId = it }
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->

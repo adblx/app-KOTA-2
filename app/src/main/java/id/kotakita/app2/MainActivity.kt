@@ -78,9 +78,10 @@ private fun formatDashboardUptime(totalSeconds: Long): String {
 }
 
 data class DashboardBot(val id: String, val name: String, val status: String, val icon: String?)
+data class DashboardApproval(val id: String, val title: String, val info: String)
 data class DashboardMessage(val title: String, val detail: String, val level: String, val source: String, val category: String = "sistem")
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit, private val messagesLoadedValue: () -> Boolean, private val reloadAction: () -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit, private val messagesLoadedValue: () -> Boolean, private val reloadAction: () -> Unit, private val approvals: () -> List<DashboardApproval>?) {
  @JavascriptInterface fun notificationsLoaded(): Boolean = messagesLoadedValue()
  @JavascriptInterface fun refreshData() { webView.post { reloadAction() } }
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
@@ -96,6 +97,11 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
   if (value.matches(Regex("\\d{2}-\\d{2} \\d{2}:\\d{2}"))) return value.substring(0, 5) + "-" + year
   return value
  }
+ // -1 berarti akun ini tidak melihat approval atau datanya belum ada.
+ @JavascriptInterface fun approvalCount(): Int = approvals()?.size ?: -1
+ @JavascriptInterface fun approvalId(index: Int): String = approvals()?.getOrNull(index)?.id.orEmpty()
+ @JavascriptInterface fun approvalTitle(index: Int): String = approvals()?.getOrNull(index)?.title.orEmpty()
+ @JavascriptInterface fun approvalInfo(index: Int): String = approvals()?.getOrNull(index)?.info.orEmpty()
  @JavascriptInterface fun botCount(): Int = dashboardBotItems().size
  @JavascriptInterface fun botName(index: Int): String = dashboardBotItems().getOrNull(index)?.name.orEmpty()
  @JavascriptInterface fun botId(index: Int): String = dashboardBotItems().getOrNull(index)?.id.orEmpty()
@@ -126,7 +132,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardBots: List<DashboardBot> = emptyList(), dashboardMessages: List<DashboardMessage> = emptyList(), dashboardError: String = "", dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}, messagesLoaded: Boolean = false, reload: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardBots: List<DashboardBot> = emptyList(), dashboardMessages: List<DashboardMessage> = emptyList(), dashboardError: String = "", dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}, messagesLoaded: Boolean = false, reload: () -> Unit = {}, approvals: List<DashboardApproval>? = null) {
  // The WebView bridge survives recompositions, so expose the latest values through state providers.
  val latestBotStatuses = androidx.compose.runtime.rememberUpdatedState(dashboardBotStatuses)
  val latestBots = androidx.compose.runtime.rememberUpdatedState(dashboardBots)
@@ -135,6 +141,7 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
  val latestUptime = androidx.compose.runtime.rememberUpdatedState(dashboardUptime)
  val latestLoaded = androidx.compose.runtime.rememberUpdatedState(messagesLoaded)
  val latestReload = androidx.compose.runtime.rememberUpdatedState(reload)
+ val latestApprovals = androidx.compose.runtime.rememberUpdatedState(approvals)
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -150,12 +157,12 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
      view.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
     }
    }
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestBots.value }, { latestMessages.value }, { latestUptime.value }, { latestDashboardError.value }, logout, { latestLoaded.value }, { latestReload.value() }), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestBots.value }, { latestMessages.value }, { latestUptime.value }, { latestDashboardError.value }, logout, { latestLoaded.value }, { latestReload.value() }, { latestApprovals.value }), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { webView ->
   // Nilai harus dibaca di sini; tanpa itu Compose tidak menjalankan ulang blok ini saat data masuk.
-  val stamp = listOf(dashboardBots, dashboardMessages, dashboardError, dashboardUptime, messagesLoaded).hashCode()
+  val stamp = listOf(dashboardBots, dashboardMessages, dashboardError, dashboardUptime, messagesLoaded, approvals).hashCode()
   if (webView.tag != stamp) {
    webView.tag = stamp
    webView.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
@@ -188,6 +195,8 @@ fun App() {
  var dashboardError by remember { mutableStateOf("") }
  var dashboardUptime by remember { mutableStateOf("—") }
  var messagesLoaded by remember { mutableStateOf(false) }
+ var dashboardApprovals by remember { mutableStateOf<List<DashboardApproval>?>(null) }
+ var approvalId by remember { mutableStateOf("") }
  var reloadKey by remember { mutableIntStateOf(0) }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
@@ -200,6 +209,7 @@ fun App() {
    dashboardBotStatuses = emptyList()
    dashboardBots = emptyList()
    dashboardMessages = emptyList()
+   dashboardApprovals = null
    dashboardError = if (role == "Demo") "Mode Demo tidak mengambil data server." else ""
    dashboardUptime = "—"
    return@LaunchedEffect
@@ -225,6 +235,13 @@ fun App() {
     dashboardBotStatuses = emptyList()
     dashboardUptime = "—"
    }
+   if (role == "Owner" || role == "Developer") runCatching {
+    val array = ControlCenterApi.request(connectionUrl, "/api/v1/approvals", token = apiToken).getJSONArray("approvals")
+    dashboardApprovals = (0 until array.length()).map { index ->
+     val item = array.getJSONObject(index)
+     DashboardApproval(item.getString("id"), item.optString("title"), item.optString("worker"))
+    }
+   }.onFailure { dashboardApprovals = null } else dashboardApprovals = null
    runCatching {
     val response = ControlCenterApi.notifications(connectionUrl, apiToken)
     val array = response.optJSONArray("notifications") ?: org.json.JSONArray()
@@ -275,7 +292,8 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Home" -> DashboardWebView(approvals = dashboardApprovals, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = if (destination.startsWith("approval:")) { approvalId = destination.removePrefix("approval:"); "Approval" } else when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Approval" -> ApprovalScreen(connectionUrl, apiToken, approvalId) { page = "Home" }
        "Pengaturan" -> BotSettingsPage(connectionUrl, apiToken, role == "Owner" || role == "Developer") { page = "Home" }
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
