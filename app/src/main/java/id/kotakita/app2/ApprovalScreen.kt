@@ -61,7 +61,7 @@ fun ApprovalScreen(baseUrl: String, token: String, approvalId: String, back: () 
         message = ""
         try {
             val response = ControlCenterApi.request(baseUrl, "/api/v1/approvals/$approvalId/preview", "POST",
-                JSONObject().put("option", option), token)
+                JSONObject().put("option", option).put("fresh", option in previews), token)
             previews[option] = response.getString("channel") to response.getString("text")
         } catch (e: Exception) { message = e.message ?: "Preview gagal dibuat." }
         finally { busy = "" }

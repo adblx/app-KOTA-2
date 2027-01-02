@@ -216,7 +216,89 @@ private fun FeatureForm(baseUrl: String, token: String, path: String, feature: J
             } finally { busy = false }
         }
     }) { Text(if (busy) "Menyimpan..." else "Simpan") }
-    if (message.isNotBlank()) Text(message, color = PAGE_MUTED, fontSize = 12.sp)
+    if (message.isNotBlank()) SelectionContainer { Text(message, color = PAGE_MUTED, fontSize = 12.sp) }
+    if (id == "harian") {
+        OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+            scope.launch {
+                busy = true
+                message = "AI Marketing sedang menulis..."
+                message = try {
+                    ControlCenterApi.request(baseUrl, "/api/v1/marketing/daily", "POST", JSONObject(), token).getString("message")
+                } catch (e: Exception) { e.message ?: "Gagal membuat postingan." }
+                busy = false
+            }
+        }) { Text("Buat postingan sekarang") }
+        Text("Tombol ini memakai pengaturan yang sudah disimpan.", color = PAGE_MUTED, fontSize = 11.sp)
+    }
+}
+
+/** Pesan Owner yang dikirim ke channel oleh AI Marketing. */
+@Composable
+private fun ManagerSendForm(baseUrl: String, token: String) {
+    val scope = rememberCoroutineScope()
+    var channels by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var sent by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var channel by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+
+    suspend fun load() {
+        try {
+            val response = ControlCenterApi.request(baseUrl, "/api/v1/manager/send", token = token)
+            val list = response.getJSONArray("channels")
+            channels = (0 until list.length()).map { list.getJSONObject(it).let { c -> c.getString("id") to "#" + c.getString("name") } }
+            val history = response.getJSONArray("sent")
+            sent = (0 until history.length()).map { history.getJSONObject(it) }
+        } catch (e: Exception) { message = e.message ?: "Data tidak dapat dimuat." }
+    }
+    LaunchedEffect(baseUrl, token) { load() }
+
+    fun run(path: String, body: JSONObject, done: (JSONObject) -> Unit) = scope.launch {
+        busy = true
+        message = ""
+        try {
+            done(ControlCenterApi.request(baseUrl, path, "POST", body, token))
+        } catch (e: Exception) { message = e.message ?: "Permintaan gagal." }
+        finally { busy = false }
+    }
+
+    Picker("Channel tujuan", channels.firstOrNull { it.first == channel }?.second ?: "Pilih channel", channels) { channel = it }
+    OutlinedTextField(text, { text = it.take(1900) }, label = { Text("Isi pesan") }, minLines = 5, modifier = Modifier.fillMaxWidth())
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    OutlinedButton(enabled = !busy && text.trim().length >= 5, modifier = Modifier.fillMaxWidth(), onClick = {
+        run("/api/v1/manager/preview", JSONObject().put("text", text)) {
+            text = it.getString("text")
+            message = "Sudah dirapikan AI. Periksa dan ubah bila perlu."
+        }
+    }) { Text("Rapikan dengan AI") }
+    Button(enabled = !busy && channel.isNotBlank() && text.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+        onClick = { confirm = true }) { Text("Kirim") }
+    Text("Pesan terbit persis seperti yang tertulis di kotak di atas.", color = PAGE_MUTED, fontSize = 11.sp)
+    if (message.isNotBlank()) SelectionContainer { Text(message, color = Color(0xFFFFD98A), fontSize = 12.sp) }
+    if (sent.isNotEmpty()) {
+        Text("Kiriman terakhir", fontWeight = FontWeight.Bold)
+        sent.forEach { item ->
+            val status = when (item.optString("status")) { "COMPLETED" -> "Terkirim"; "FAILED" -> "Gagal"; else -> "Menunggu" }
+            Text("$status • ${formatServerTimestamp(item.optString("created_at"))}", fontSize = 12.sp)
+            if (item.optString("status") == "FAILED") SelectionContainer {
+                Text(item.optString("result"), color = Color(0xFFFFA0A0), fontSize = 11.sp)
+            }
+        }
+        TextButton(onClick = { scope.launch { load() } }) { Text("Muat ulang status") }
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Kirim pesan ini?") }, text = { Text(text) },
+        confirmButton = { TextButton(onClick = {
+            confirm = false
+            run("/api/v1/manager/send", JSONObject().put("channel_id", channel).put("text", text)) {
+                message = it.getString("message")
+                text = ""
+                scope.launch { kotlinx.coroutines.delay(20000); load() }
+            }
+        }) { Text("Kirim") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } })
 }
 
 /** Membuat beberapa role sekaligus dengan permission yang sama. */
@@ -801,6 +883,7 @@ fun BotSettingsPage(baseUrl: String, token: String, allowed: Boolean, back: () -
                 features.firstOrNull { it.getString("id") == featureId }?.let { feature ->
                     key(botId, featureId) {
                         if (feature.optString("kind") == "role_batch") RoleBatchForm(baseUrl, token, feature)
+                        else if (feature.optString("kind") == "manager_send") ManagerSendForm(baseUrl, token)
                         else if (feature.optString("kind") == "embed_send") EmbedForm(baseUrl, token, feature, editMode = false)
                         else if (feature.optString("kind") == "embed_edit") EmbedForm(baseUrl, token, feature, editMode = true)
                         else FeatureForm(baseUrl, token, path, feature) { scope.launch { loadFeatures() } }

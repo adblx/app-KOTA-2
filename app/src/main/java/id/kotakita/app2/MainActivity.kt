@@ -802,6 +802,8 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var loading by remember { mutableStateOf(true) }
  var error by remember { mutableStateOf("") }
  val scope = rememberCoroutineScope()
+ val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+ val context = LocalContext.current
  suspend fun refresh() {
   if (demoMode) { loading = false; return }
   loading = true; error = ""
@@ -820,7 +822,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   }
  }
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
-  item { Header("Notifikasi", "Kejadian 7 hari terakhir", showBrand = false, onBack = back) }
+  item { Header("Notifikasi", "Kejadian 7 hari terakhir, ketuk untuk menyalin", showBrand = false, onBack = back) }
   item { OutlinedButton(onClick = { confirmClear = true }, enabled = !demoMode && !clearing && logs.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp)) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text(if (clearing) "Menghapus..." else "Hapus Semua") } }
   item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else if (error.isNotBlank()) "Gagal memuat" else "${logs.size} notifikasi", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
   if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
@@ -831,7 +833,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    val date = formatServerTimestamp(row.optString("created_at"))
    val level = row.optString("level", "info").lowercase()
    val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
-   Column(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+   val source = listOf(row.optString("source"), row.optString("operation"), row.optString("code")).filter { it.isNotBlank() }.joinToString(" • ")
+   Column(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).clickable {
+    clipboard.setText(androidx.compose.ui.text.AnnotatedString("${level.uppercase()} $date\n$title\n$source"))
+    android.widget.Toast.makeText(context, "Notifikasi disalin", android.widget.Toast.LENGTH_SHORT).show()
+   }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      Icon(if (level == "error" || level == "critical") Icons.Default.Error else Icons.Default.Notifications, null, tint = tint)
      Spacer(Modifier.width(9.dp))
@@ -840,7 +846,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      Text(date, color = MUTED, fontSize = 10.sp)
     }
     Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    Text(listOf(row.optString("source"), row.optString("operation"), row.optString("code")).filter { it.isNotBlank() }.joinToString(" • "), color = MUTED, fontSize = 10.sp)
+    Text(source, color = MUTED, fontSize = 10.sp)
    }
   }
  }

@@ -3,6 +3,9 @@ package id.kotakita.app2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
@@ -34,6 +37,7 @@ private fun AiCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun AiSettings(baseUrl: String, token: String) {
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var state by remember { mutableStateOf<JSONObject?>(null) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -51,7 +55,7 @@ fun AiSettings(baseUrl: String, token: String) {
     LaunchedEffect(baseUrl, token) { send(AI_PATH, "GET", null, "") }
 
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (message.isNotBlank()) Text(message, color = Color(0xFFFFD98A), fontSize = 12.sp)
+    if (message.isNotBlank()) SelectionContainer { Text(message, color = Color(0xFFFFD98A), fontSize = 12.sp) }
     val current = state ?: return
     val providers = current.items("providers")
     val ids = providers.map { it.getString("id") }
@@ -121,8 +125,13 @@ fun AiSettings(baseUrl: String, token: String) {
                         }
                     }) { Text("Tes") }
                 }
-                if (result.isNotBlank()) Text(result, fontSize = 11.sp,
-                    color = if (result.startsWith("Berhasil")) Color(0xFF66DDB5) else Color(0xFFFFA0A0))
+                if (result.isNotBlank()) {
+                    SelectionContainer {
+                        Text(result, fontSize = 11.sp,
+                            color = if (result.startsWith("Berhasil")) Color(0xFF66DDB5) else Color(0xFFFFA0A0))
+                    }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString("${provider.getString("name")}: $result")) }) { Text("Salin pesan") }
+                }
                 Row {
                     TextButton(enabled = !busy && index > 0, onClick = {
                         val order = ids.toMutableList().apply { add(index - 1, removeAt(index)) }
