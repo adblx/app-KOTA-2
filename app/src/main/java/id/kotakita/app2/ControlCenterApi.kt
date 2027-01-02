@@ -17,7 +17,7 @@ object ControlCenterApi {
             val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = 8000
-                readTimeout = 10000
+                readTimeout = 45000
                 setRequestProperty("Accept", "application/json")
                 if (token != null) setRequestProperty("Authorization", "Bearer $token")
                 if (body != null) {

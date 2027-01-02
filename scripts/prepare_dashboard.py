@@ -72,6 +72,28 @@ if source.count(old_bot) == 1:
 elif source.count(monitor_bot) != 1:
     raise SystemExit("Could not uniquely locate APK 2 bot-card action")
 
+# Bagian Approval di bawah Daftar Bot.
+approval_js = """
+const ac=window.KotaNative&&window.KotaNative.approvalCount?window.KotaNative.approvalCount():-1;
+if(ac>=0){const safe=v=>String(v||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const top=842+liveBots.length*93.500+20;const one='width:560px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
+h+=T(37,top,'Approval',30,{w:500});
+if(!ac)h+=C(36,top+52,718,89,'border-radius:28px')+T(70,top+80,'Tidak ada approval',24,{col:'#a4a8da'});
+for(let i=0;i<ac;i++){const y=top+52+i*105;h+=C(36,y,718,100,'border-radius:28px',act('approval:'+i))+'<div style="pointer-events:none">'
++T(70,y+18,safe(window.KotaNative.approvalTitle(i)),25,{w:500,s:one})+T(70,y+57,safe(window.KotaNative.approvalInfo(i)),19,{col:'#a4a8da',s:one})
++I('right',708,y+35,31,'#dfe1ff','',2.800)+'</div>'}}
+"""
+end_of_home = "+'</div>'});\nreturn h}},"
+if source.count(end_of_home) != 1:
+    raise SystemExit("Could not uniquely locate the end of the dashboard page")
+source = source.replace(end_of_home, "+'</div>'});" + approval_js + "return h}},")
+height = "842+getDashboardBots().length*93.5+260"
+if source.count(height) != 1 or source.count(monitor_bot) != 1:
+    raise SystemExit("Could not uniquely locate dashboard height or actions")
+source = source.replace(height, height + "+(window.KotaNative&&window.KotaNative.approvalCount?"
+                        "(window.KotaNative.approvalCount()<0?0:80+Math.max(1,window.KotaNative.approvalCount())*105):0)")
+source = source.replace(monitor_bot, "approval(i){window.KotaNative.navigate('approval:'+window.KotaNative.approvalId(+i))}," + monitor_bot)
+
 js_path.write_text(source, encoding="utf-8")
 subprocess.run(["node", "--check", str(js_path)], check=True)
 if "I('menu',36,81,56" in source or "Akses Cepat" in source:

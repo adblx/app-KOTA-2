@@ -1,5 +1,9 @@
 package id.kotakita.app2
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -67,6 +71,12 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
     var loadError by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("semua") }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    fun copy(text: String) {
+        clipboard.setText(AnnotatedString(text))
+        Toast.makeText(context, "Log disalin", Toast.LENGTH_SHORT).show()
+    }
 
     fun refresh() {
         if (baseUrl.isBlank() || token.isBlank()) {
@@ -110,7 +120,7 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
             IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, null) }
             Column(Modifier.weight(1f)) {
                 Text("Log Diagnostik", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Riwayat event server, setiap perubahan dicatat terpisah", color = SETUP_MUTED, fontSize = 10.sp)
+                Text("Ketuk log untuk menyalinnya", color = SETUP_MUTED, fontSize = 10.sp)
             }
             IconButton(onClick = { refresh() }, enabled = !loading) {
                 Icon(Icons.Default.Refresh, "Muat ulang", tint = SETUP_ACCENT)
@@ -134,7 +144,7 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                 val local = localEntries.lines().filter { it.isNotBlank() }.asReversed()
                 item { Text("LOG PERANGKAT", color = SETUP_ACCENT, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                 items(local) { entry ->
-                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).clickable { copy(entry) }.padding(12.dp)) {
                         Text(entry, color = Color.White, fontSize = 11.sp)
                     }
                 }
@@ -147,7 +157,12 @@ fun DiagnosticsScreen(baseUrl: String, token: String, localEntries: String, back
                         "warning", "warn" -> Color(0xFFFFB45C)
                         else -> Color(0xFF66DDB5)
                     }
-                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val text = listOf(
+                        "${entry.level.uppercase()} ${entry.createdAt}",
+                        entry.message.ifBlank { entry.code },
+                        listOf(entry.source, entry.operation, entry.code, entry.endpoint).filter { it.isNotBlank() }.joinToString(" • ")
+                    ).joinToString("\n")
+                    Column(Modifier.fillMaxWidth().background(SETUP_CARD, RoundedCornerShape(12.dp)).clickable { copy(text) }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(entry.level.uppercase(), color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))

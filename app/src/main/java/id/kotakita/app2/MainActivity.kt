@@ -78,9 +78,10 @@ private fun formatDashboardUptime(totalSeconds: Long): String {
 }
 
 data class DashboardBot(val id: String, val name: String, val status: String, val icon: String?)
+data class DashboardApproval(val id: String, val title: String, val info: String)
 data class DashboardMessage(val title: String, val detail: String, val level: String, val source: String, val category: String = "sistem")
 
-class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit, private val messagesLoadedValue: () -> Boolean, private val reloadAction: () -> Unit) {
+class DashboardBridge(private val webView: WebView, private val navigateAction: (String) -> Unit, private val selectBotAction: (Int) -> Unit, private val userName: String, private val profileRole: String, private val profilePhotoBase64: String, private val accountId: String, private val createdAt: String, private val username: String, private val dashboardBotStatuses: () -> List<String>, private val dashboardBotItems: () -> List<DashboardBot>, private val dashboardMessages: () -> List<DashboardMessage>, private val dashboardUptimeValue: () -> String, private val dashboardErrorValue: () -> String, private val logoutAction: () -> Unit, private val messagesLoadedValue: () -> Boolean, private val reloadAction: () -> Unit, private val approvals: () -> List<DashboardApproval>?) {
  @JavascriptInterface fun notificationsLoaded(): Boolean = messagesLoadedValue()
  @JavascriptInterface fun refreshData() { webView.post { reloadAction() } }
  @JavascriptInterface fun navigate(destination: String) { webView.post { navigateAction(destination) } }
@@ -96,6 +97,11 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
   if (value.matches(Regex("\\d{2}-\\d{2} \\d{2}:\\d{2}"))) return value.substring(0, 5) + "-" + year
   return value
  }
+ // -1 berarti akun ini tidak melihat approval atau datanya belum ada.
+ @JavascriptInterface fun approvalCount(): Int = approvals()?.size ?: -1
+ @JavascriptInterface fun approvalId(index: Int): String = approvals()?.getOrNull(index)?.id.orEmpty()
+ @JavascriptInterface fun approvalTitle(index: Int): String = approvals()?.getOrNull(index)?.title.orEmpty()
+ @JavascriptInterface fun approvalInfo(index: Int): String = approvals()?.getOrNull(index)?.info.orEmpty()
  @JavascriptInterface fun botCount(): Int = dashboardBotItems().size
  @JavascriptInterface fun botName(index: Int): String = dashboardBotItems().getOrNull(index)?.name.orEmpty()
  @JavascriptInterface fun botId(index: Int): String = dashboardBotItems().getOrNull(index)?.id.orEmpty()
@@ -126,7 +132,7 @@ class DashboardBridge(private val webView: WebView, private val navigateAction: 
 }
 
 @Composable
-fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardBots: List<DashboardBot> = emptyList(), dashboardMessages: List<DashboardMessage> = emptyList(), dashboardError: String = "", dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}, messagesLoaded: Boolean = false, reload: () -> Unit = {}) {
+fun DashboardWebView(startPage: String = "home", userName: String = "", profileRole: String = "", profilePhotoBase64: String = "", accountId: String = "", createdAt: String = "", profileUsername: String = "", dashboardBotStatuses: List<String> = emptyList(), dashboardBots: List<DashboardBot> = emptyList(), dashboardMessages: List<DashboardMessage> = emptyList(), dashboardError: String = "", dashboardUptime: String = "—", navigate: (String) -> Unit, selectBot: (Int) -> Unit, logout: () -> Unit = {}, messagesLoaded: Boolean = false, reload: () -> Unit = {}, approvals: List<DashboardApproval>? = null) {
  // The WebView bridge survives recompositions, so expose the latest values through state providers.
  val latestBotStatuses = androidx.compose.runtime.rememberUpdatedState(dashboardBotStatuses)
  val latestBots = androidx.compose.runtime.rememberUpdatedState(dashboardBots)
@@ -135,6 +141,7 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
  val latestUptime = androidx.compose.runtime.rememberUpdatedState(dashboardUptime)
  val latestLoaded = androidx.compose.runtime.rememberUpdatedState(messagesLoaded)
  val latestReload = androidx.compose.runtime.rememberUpdatedState(reload)
+ val latestApprovals = androidx.compose.runtime.rememberUpdatedState(approvals)
  AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
   WebView(context).apply {
    setBackgroundColor(android.graphics.Color.rgb(8, 10, 29))
@@ -150,12 +157,12 @@ fun DashboardWebView(startPage: String = "home", userName: String = "", profileR
      view.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
     }
    }
-   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestBots.value }, { latestMessages.value }, { latestUptime.value }, { latestDashboardError.value }, logout, { latestLoaded.value }, { latestReload.value() }), "KotaNative")
+   addJavascriptInterface(DashboardBridge(this, navigate, selectBot, userName, profileRole, profilePhotoBase64, accountId, createdAt, profileUsername, { latestBotStatuses.value }, { latestBots.value }, { latestMessages.value }, { latestUptime.value }, { latestDashboardError.value }, logout, { latestLoaded.value }, { latestReload.value() }, { latestApprovals.value }), "KotaNative")
    loadUrl("file:///android_asset/dashboard/index.html?s=$startPage")
   }
  }, update = { webView ->
   // Nilai harus dibaca di sini; tanpa itu Compose tidak menjalankan ulang blok ini saat data masuk.
-  val stamp = listOf(dashboardBots, dashboardMessages, dashboardError, dashboardUptime, messagesLoaded).hashCode()
+  val stamp = listOf(dashboardBots, dashboardMessages, dashboardError, dashboardUptime, messagesLoaded, approvals).hashCode()
   if (webView.tag != stamp) {
    webView.tag = stamp
    webView.evaluateJavascript("window.refreshDashboardData && window.refreshDashboardData()", null)
@@ -188,6 +195,8 @@ fun App() {
  var dashboardError by remember { mutableStateOf("") }
  var dashboardUptime by remember { mutableStateOf("—") }
  var messagesLoaded by remember { mutableStateOf(false) }
+ var dashboardApprovals by remember { mutableStateOf<List<DashboardApproval>?>(null) }
+ var approvalId by remember { mutableStateOf("") }
  var reloadKey by remember { mutableIntStateOf(0) }
  val prefs = remember { context.getSharedPreferences("kota_kita_app", android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) {
@@ -200,6 +209,7 @@ fun App() {
    dashboardBotStatuses = emptyList()
    dashboardBots = emptyList()
    dashboardMessages = emptyList()
+   dashboardApprovals = null
    dashboardError = if (role == "Demo") "Mode Demo tidak mengambil data server." else ""
    dashboardUptime = "—"
    return@LaunchedEffect
@@ -225,6 +235,13 @@ fun App() {
     dashboardBotStatuses = emptyList()
     dashboardUptime = "—"
    }
+   if (role == "Owner" || role == "Developer") runCatching {
+    val array = ControlCenterApi.request(connectionUrl, "/api/v1/approvals", token = apiToken).getJSONArray("approvals")
+    dashboardApprovals = (0 until array.length()).map { index ->
+     val item = array.getJSONObject(index)
+     DashboardApproval(item.getString("id"), item.optString("title"), item.optString("worker"))
+    }
+   }.onFailure { dashboardApprovals = null } else dashboardApprovals = null
    runCatching {
     val response = ControlCenterApi.notifications(connectionUrl, apiToken)
     val array = response.optJSONArray("notifications") ?: org.json.JSONArray()
@@ -275,8 +292,9 @@ fun App() {
     Box(Modifier.weight(1f).fillMaxWidth()) {
      CompositionLocalProvider(LocalReadOnly provides (role == "Setup" && page !in listOf("Setup", "Koneksi", "UserManagement"))) {
       when (page) {
-       "Home" -> DashboardWebView(dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
-       "Pengaturan" -> DashboardWebView(startPage = "set", navigate = { destination -> page = when (destination) { "home" -> "Home"; "profile" -> "Profil"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "set" -> "Pengaturan"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Home" -> DashboardWebView(approvals = dashboardApprovals, dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = if (destination.startsWith("approval:")) { approvalId = destination.removePrefix("approval:"); "Approval" } else when (destination) { "set" -> "Pengaturan"; "log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "profile" -> "Profil"; "users" -> "UserManagement"; "api" -> "Koneksi"; "monitor" -> "BotMonitor"; "notif" -> "Home"; "test" -> "DemoTest"; "create" -> "DemoCreateAccount"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
+       "Approval" -> ApprovalScreen(connectionUrl, apiToken, approvalId) { page = "Home" }
+       "Pengaturan" -> BotSettingsPage(connectionUrl, apiToken, role == "Owner" || role == "Developer") { page = "Home" }
         "BotMonitor" -> BotMonitorScreen(connectionUrl, if (role == "Setup") setupToken else apiToken, role == "Demo") { page = if (role == "Setup") "Setup" else "Home" }
        "BotSettings" -> Settings(bot, { picker = "bot" }, category, { picker = "category" })
        "Log" -> if (role == "Owner" || role == "Developer") DiagnosticsScreen(connectionUrl, apiToken, localDiagnostics) { page = "Home" } else DashboardWebView(startPage = "log", dashboardBots = dashboardBots, dashboardMessages = dashboardMessages, dashboardError = dashboardError, dashboardUptime = dashboardUptime, messagesLoaded = messagesLoaded, reload = { reloadKey++ }, navigate = { destination -> page = when (destination) { "set" -> "Pengaturan"; "profile" -> "Profil"; "users" -> "UserManagement"; "home" -> "Home"; else -> page } }, selectBot = { index -> availableBots.getOrNull(index)?.let { bot = it; page = "BotMonitor" } })
@@ -312,7 +330,7 @@ fun App() {
        modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp).background(Color(0xCC8C78FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 7.dp))
      }
     }
-    if (role != "Setup" && page !in listOf("Home", "Log", "Profil", "Pengaturan")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Notifikasi", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
+    if (role != "Setup" && page !in listOf("Home", "Log", "Profil")) Nav(when (page) { "Diagnostics" -> "Log"; "DemoTest", "Notifikasi", "Koneksi", "DemoCreateAccount", "AccountSettings", "UserManagement" -> "Profil"; "BotSettings", "BotMonitor", "Radio" -> "Pengaturan"; else -> page }) { page = when (it) { "Home" -> "Home"; "Log" -> if (role == "Owner" || role == "Developer") "Diagnostics" else "Log"; "Pengaturan" -> "Pengaturan"; else -> "Profil" } }
    }
    if (picker.isNotEmpty()) {
     val choices = if (picker == "bot") availableBots else when (bot) {
@@ -784,6 +802,8 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
  var loading by remember { mutableStateOf(true) }
  var error by remember { mutableStateOf("") }
  val scope = rememberCoroutineScope()
+ val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+ val context = LocalContext.current
  suspend fun refresh() {
   if (demoMode) { loading = false; return }
   loading = true; error = ""
@@ -802,7 +822,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
   }
  }
  LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
-  item { Header("Notifikasi", "Kejadian 7 hari terakhir", showBrand = false, onBack = back) }
+  item { Header("Notifikasi", "Kejadian 7 hari terakhir, ketuk untuk menyalin", showBrand = false, onBack = back) }
   item { OutlinedButton(onClick = { confirmClear = true }, enabled = !demoMode && !clearing && logs.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp)) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text(if (clearing) "Menghapus..." else "Hapus Semua") } }
   item { Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (loading) "Memuat dari server…" else if (error.isNotBlank()) "Gagal memuat" else "${logs.size} notifikasi", color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Muat ulang") } } }
   if (error.isNotBlank()) item { Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.padding(17.dp), fontSize = 12.sp) }
@@ -813,7 +833,11 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
    val date = formatServerTimestamp(row.optString("created_at"))
    val level = row.optString("level", "info").lowercase()
    val tint = if (level == "error" || level == "critical") Color(0xFFFF7777) else if (level == "warning" || level == "warn") Color(0xFFFFB45C) else CYAN
-   Column(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+   val source = listOf(row.optString("source"), row.optString("operation"), row.optString("code")).filter { it.isNotBlank() }.joinToString(" • ")
+   Column(Modifier.padding(horizontal = 17.dp, vertical = 5.dp).fillMaxWidth().background(CARD, RoundedCornerShape(14.dp)).clickable {
+    clipboard.setText(androidx.compose.ui.text.AnnotatedString("${level.uppercase()} $date\n$title\n$source"))
+    android.widget.Toast.makeText(context, "Notifikasi disalin", android.widget.Toast.LENGTH_SHORT).show()
+   }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      Icon(if (level == "error" || level == "critical") Icons.Default.Error else Icons.Default.Notifications, null, tint = tint)
      Spacer(Modifier.width(9.dp))
@@ -822,7 +846,7 @@ fun Login(user: String, setUser: (String) -> Unit, pass: String, setPass: (Strin
      Text(date, color = MUTED, fontSize = 10.sp)
     }
     Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    Text(listOf(row.optString("source"), row.optString("operation"), row.optString("code")).filter { it.isNotBlank() }.joinToString(" • "), color = MUTED, fontSize = 10.sp)
+    Text(source, color = MUTED, fontSize = 10.sp)
    }
   }
  }
